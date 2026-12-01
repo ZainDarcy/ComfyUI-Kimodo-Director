@@ -23,18 +23,13 @@ window.createKimodoPlayback = function (
   let referenceMedia = null;
   const source = id => takes.find(t=>t.id===id) || (referenceMedia?.id===id ? referenceMedia : null);
   const pending = new Map();
-  const nativeMotions = new Map(), nativeOrigins = new Map();
-  const nativeOrigin = sample => nativeOrigins.get(baseOf(sample));
+  const nativeMotions = new Map();
+  const nativeOrigin = sample => loaded.get(baseOf(sample))?.origin;
   async function nativeFor(sample) {
     const base = baseOf(sample), item = source(base);
     if (!item) throw Error("找不到这条动作的原片。");
     if (!nativeMotions.has(base)) {
-      nativeMotions.set(base, loadNative(item).then(motion => {
-        // FBX root travel starts at the first native route point (or the hips when no route is stored).
-        const start = motion.route?.[0] ?? motion.joints[0][motion.roles.pelvis ?? motion.parents.indexOf(-1)];
-        nativeOrigins.set(base,[start[0], start[1], 0]);
-        return motion;
-      }).catch(error => { nativeMotions.delete(base); throw error; }));
+      nativeMotions.set(base, loadNative(item).catch(error => { nativeMotions.delete(base); throw error; }));
     }
     return nativeMotions.get(base);
   }
@@ -48,13 +43,14 @@ window.createKimodoPlayback = function (
     const item = source(base);
     if (!item) throw Error("找不到这条动作。");
     const promise = (async () => {
-      const {buffer,clips} = await loadMedia(item);
+      const {buffer,clips,origin} = await loadMedia(item);
+      if (!Array.isArray(origin) || origin.length !== 3 || !origin.every(Number.isFinite)) throw Error("无法读取这条原片的世界起点。");
       const values = new Float32Array(buffer);
       for (const clip of Object.values(clips)) {
         if (!Number.isInteger(clip.frames) || clip.frames < 1 || !Number.isInteger(clip.offset) ||
             clip.offset < 0 || clip.offset + clip.frames * stride > values.length) throw Error("动作文件不完整。");
       }
-      loaded.set(base, { number: nextNumber++, clips, values });
+      loaded.set(base, { number: nextNumber++, clips, values, origin });
     })();
     pending.set(base, promise);
     try { await promise; } finally { pending.delete(base); }
@@ -110,6 +106,7 @@ window.createKimodoPlayback = function (
     };
     if (!version.dirty) return sample;
     sample.values.set(base.values);
+    sample.paths?.clear();
     for (const { bone, from, to, q } of recipe.changes) {
       const joint = indices.get(bone);
       const children = [];
@@ -175,7 +172,22 @@ window.createKimodoPlayback = function (
     stage.render(ids.length ? ids : active ? [active] : [], {
       ...options, active, mode:variant, frame:frame-1,
       offsets:new Map(lineup.map((item,i)=>[ids[i],item.offset])),
+      colors:new Map(lineup.map((item,i)=>[ids[i],item.color])),
     });
+  }
+  function groundPath(id,variant) {
+    const sample=sampleAt(id), clip=sample.clips[variant], origin=nativeOrigin(id);
+    sample.paths ??= new Map();
+    if (!sample.paths.has(variant)) {
+      const points=[];
+      for (let f=0; f<clip.frames; f++) {
+        const p=at(intoPlan(readMatrix(sample.values,clip.offset+f*stride+rootIndex*12)));
+        points.push([p.x,p.y,0]);
+      }
+      const [x,y]=points[0];
+      sample.paths.set(variant,points.map(p=>[p[0]-x+origin[0],p[1]-y+origin[1],0]));
+    }
+    return sample.paths.get(variant);
   }
   let lastFrame;
   function readSource(sample, variant, f) {
@@ -211,6 +223,6 @@ window.createKimodoPlayback = function (
       m = world[indices.get(name)];
     return prop === "p" ? at(m).toArray() : rot(m).toArray();
   }
-  return { nativeFor, nativeOrigin, draw, actor, sourceValue, frameCount, register, jointTransform, load, isLoaded,
+  return { nativeFor, nativeOrigin, groundPath, draw, actor, sourceValue, frameCount, register, jointTransform, load, isLoaded,
     setReferenceMedia(item) { referenceMedia=item; } };
 };

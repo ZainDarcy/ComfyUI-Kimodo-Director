@@ -1,5 +1,5 @@
 /* The batch owns its candidates. Visibility and the active take are separate view choices. */
-window.createKimodoComparison = function ({$, current, playback, choose, clear, render, say}) {
+window.createKimodoComparison = function ({$, current, playback, choose, clear, render, say, sampleColor}) {
   let peers=[], visible=new Set(), generation=0, signature="";
   const ready=new Set(), native=new Map();
   function load(item) {
@@ -33,6 +33,7 @@ window.createKimodoComparison = function ({$, current, playback, choose, clear, 
     }
     render();
   }
+  const ordinal=(c,i)=>Number((c.recipe?.base || c.id).split("/").at(-1)) || i+1;
   function actors() {
     const s=current();
     if(!s.review || s.draft) return [];
@@ -44,7 +45,7 @@ window.createKimodoComparison = function ({$, current, playback, choose, clear, 
         playback().nativeFor(c.id).then(m=>{if(token===generation){native.set(c.id,m);render();}})
           .catch(e=>{if(token===generation){setVisible([...visible].filter(id=>id!==c.id));say(e.message);}});
       }
-      return [{...c, order:i, size:peers.length, ordinal:Number(c.id.split("/").at(-1)) || peers.indexOf(c)+1, native:native.get(c.id)}];
+      return [{...c, order:i, size:peers.length, ordinal:ordinal(c,i), native:native.get(c.id)}];
     });
   }
   function panel() {
@@ -55,8 +56,9 @@ window.createKimodoComparison = function ({$, current, playback, choose, clear, 
     const host=$("candidateChecks");
     if(stamp!==signature || !host.childElementCount){
       signature=stamp;host.replaceChildren();
-      for(const c of peers){
+      for(const [i,c] of peers.entries()){
         const label=document.createElement("label"), input=document.createElement("input");
+        label.style.setProperty("--take-color",peers.length>1 ? sampleColor(ordinal(c,i)) : "#b8c7d2");
         input.type="checkbox";input.value=c.id;
         input.onchange=()=>{const v=new Set(visible);if(input.checked)v.add(c.id);else v.delete(c.id);setVisible(v);};
         label.append(input,document.createTextNode(c.name));host.append(label);
@@ -81,5 +83,5 @@ window.createKimodoComparison = function ({$, current, playback, choose, clear, 
       if (!ready.has(item.id)) load(item);
     }
   }
-  return {group,reset,select,actors,panel,refreshPeers,visible:()=>[...visible],groupSize:()=>peers.length, hasGroup:()=>Boolean(peers.length)};
+  return {group,reset,select,actors,panel,refreshPeers,visible:()=>[...visible],groupSize:()=>peers.length, allVisibleReady:()=>[...visible].every(id=>ready.has(id)), hasGroup:()=>Boolean(peers.length)};
 };

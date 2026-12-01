@@ -138,12 +138,16 @@ async def poses(request):
         root, info = stored_run(request)
         number = int(request.match_info["number"])
         directory, clips = await asyncio.to_thread(character_take, root, info, number, request.query.get("target"))
-        return web.FileResponse(directory / "poses.bin", headers={"X-Kimodo-Clips": json.dumps(clips)})
+        origin = await asyncio.to_thread(native_preview, root / str(number), info["target"], origin_only=True)
+        return web.FileResponse(directory / "poses.bin", headers={
+            "X-Kimodo-Clips": json.dumps(clips),
+            "X-Kimodo-Origin": json.dumps(origin),
+        })
     except (ValueError, OSError, RuntimeError) as error:
         return web.json_response({"error": str(error)}, status=400)
 
 
-def native_preview(directory, target):
+def native_preview(directory, target, *, origin_only=False):
     from .native_motion import load_motion
     from .timeline_conditions import model_space
 
@@ -153,6 +157,11 @@ def native_preview(directory, target):
     names = list(skeleton.bone_order_names)
     roles = {role: names.index(native) for role, bone in rig["soma_map"].items()
              if (native := mapping.get(bone)) in names}
+    if origin_only:
+        start = (data["smooth_root_pos"][0] if "smooth_root_pos" in data else
+                 data["posed_joints"][0, roles.get("pelvis", skeleton.joint_parents.tolist().index(-1))])
+        x, y, _ = to_plan @ start
+        return [float(x), float(y), 0]
     result = dict(names=names, parents=skeleton.joint_parents.tolist(), roles=roles,
                   joints=(data["posed_joints"] @ to_plan.T).round(6).tolist())
     if "smooth_root_pos" in data:

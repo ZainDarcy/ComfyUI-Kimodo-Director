@@ -5,8 +5,8 @@ import {
 } from "./vendor/three-fbx.mjs";
 import {StageGuides,guideBones,bindDirections} from "./stageGuides.mjs";
 
-const palette = [0x6ac9d6,0xefac81,0x9ca3fa,0x96cca1,0xf09eb3,0xe7ce78,0xa7c7fb,0xbba4de,0xc4d588,0xf0c7b5,0x68ae91,0xed938d,0xd2a1d7,0x73abc9,0xcbb28e,0xece7a1];
-const sampleColor = n => "#" + palette[(n - 1) % palette.length].toString(16).padStart(6, "0");
+const palette = [0x45d4f0,0xff9a57,0x9ca3fa,0x96cca1,0xf09eb3,0xe7ce78,0xa7c7fb,0xbba4de,0xc4d588,0xf0c7b5,0x68ae91,0xed938d,0xd2a1d7,0x73abc9,0xcbb28e,0xece7a1];
+export const sampleColor = n => "#" + palette[(n - 1) % palette.length].toString(16).padStart(6, "0");
 const upAxis = new Vector3(0, 1, 0);
 const arrowLength = .28; // A small neutral-pose marker at the scene origin, in metres.
 function viewportProjection(camera,width,height){
@@ -111,7 +111,6 @@ class Actor {
         this.stage.scale.setScalar(batch.rig.unit_cm / 100);
         this.guideBones=guideRig.bones;
         this.bindForward=guideRig.forward;
-        this.guidePaths=new Map();
         this.root=this.guideBones.carrier>=0?this.guideBones.carrier:0;
         this.driven = new Map();
         if (batch.template) {
@@ -148,12 +147,11 @@ class Actor {
         return this.point.set(v[i+3], v[i+7], v[i+11]);
     }
     sampleFrame(mode,frame){return Math.max(0,Math.min(frame,this.take.clips[mode].frames-1));}
-    pose(mode, frame, ghost, bones, offset) {
+    pose(mode, frame, ghost, bones, offset, color) {
         const clip=this.take.clips[mode], k=this.sampleFrame(mode,frame), base=clip.offset+k*this.rig.bones.length*12;
         this.displayedIndex=k;this.displayedMode=mode;
-        const tag=[mode,k,ghost,bones,offset?.x||0,offset?.z||0].join("-");
+        const tag=[mode,k,ghost,bones,offset?.x||0,offset?.z||0,color].join("-");
         if(tag===this.tag)return;
-        if(this.tag===null)this.clearGuidePaths();
         this.tag=tag;
         const origin=this.positionAt(clip.offset,this.root).applyQuaternion(this.stage.quaternion).multiplyScalar(this.stage.scale.x);
         this.stage.position.set((offset?.x||0)-origin.x,0,(offset?.z||0)-origin.z);
@@ -162,14 +160,22 @@ class Actor {
         this.stage.updateWorldMatrix(true, false);
         this.rootPosition.copy(this.positionAt(base, this.root)).applyMatrix4(this.stage.matrixWorld);
 
-        const tint = sampleColor(this.take.number);
-        if (this.ghost !== ghost) {
+        const tint = color || (ghost ? sampleColor(this.take.number) : null);
+        if (this.ghost !== ghost || this.tint !== tint) {
             this.ghost = ghost;
+            this.tint = tint;
             for (const [original, mat] of this.materials || []) {
-                if (mat.color) ghost ? mat.color.copy(original.color).lerp(new Color(tint),.19) : mat.color.copy(original.color);
-                mat.transparent = original.transparent;
-                mat.opacity = original.opacity;
-                mat.depthWrite = original.depthWrite;
+                if (mat.color) {
+                    mat.color.copy(original.color);
+                    if (tint) mat.color.lerp(new Color(tint), .82);
+                }
+                if (mat.emissive) {
+                    mat.emissive.copy(original.emissive);
+                    if (tint) mat.emissive.add(new Color(tint).multiplyScalar(ghost ? .15 : .05));
+                }
+                mat.transparent = ghost || original.transparent;
+                mat.opacity = original.opacity * (ghost ? .48 : 1);
+                mat.depthWrite = !ghost && original.depthWrite;
                 mat.needsUpdate = true;
             }
         }
@@ -186,18 +192,13 @@ class Actor {
         });
         this.lines.visible = bones || !this.model;
         if (this.lines.visible) {
-            this.lines.material.color.set(ghost ? tint : 0xd0eee4);
+            this.lines.material.color.set(tint || 0xd0eee4);
             const attr = this.lines.geometry.getAttribute("position");
             this.edges.forEach((bone,i) => { const p = this.positionAt(base,bone); attr.setXYZ(i,p.x,p.y,p.z); });
             attr.needsUpdate = true;
         }
     }
-    clearGuidePaths(){
-        for(const geometry of this.guidePaths.values())geometry.dispose();
-        this.guidePaths.clear();
-    }
     dispose() {
-        this.clearGuidePaths();
         this.model?.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); });
         for (const mat of this.materials?.values() || []) mat.dispose();
 
@@ -306,7 +307,6 @@ export class Stage {
         return result;
     }
     clear() {
-        this.guides.path.geometry=this.guides.empty;
         this.guides.update(null,null);
         this.guides.setAxes();
         for (const a of this.actors.values()) a.dispose();
@@ -384,7 +384,7 @@ export class Stage {
         for (const actor of this.actors.values()) actor.stage.visible=false;
         for (const id of ids) {
             const a=this.actor(id); a.stage.visible=true;if(a.model)a.model.visible=!state.bonesOnly;
-            a.pose(mode,state.frameFor?.(id)??frame,ids.length>1 && id!==active,bones||state.bonesOnly,state.offsets?.get(id));
+            a.pose(mode,state.frameFor?.(id)??frame,ids.length>1 && id!==active,bones||state.bonesOnly,state.offsets?.get(id) ?? (id===active ? state.activeOffset : null),state.colors?.get(id));
         }
         const tracked = ids.includes(active) ? active : ids[0];
         const a=tracked && this.actors.get(tracked);

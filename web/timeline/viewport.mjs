@@ -155,10 +155,11 @@ window.createKimodoViewport = async function (deps, pack, api) {
     return [((1 + p.x) * view.clientWidth) / 2, ((1 - p.y) * view.clientHeight) / 2, p.z];
   }
   let selectedOffset=null;
-  function screen(a) {
-    const v=vec(a);if(selectedOffset)v.add(selectedOffset);
-    return project(v);
+  function stagePoint(p) {
+    const v=vec(p);
+    return selectedOffset ? v.add(selectedOffset) : v;
   }
+  const screen=p=>project(stagePoint(p));
   const nativeRigs=new Map();
   const unitBone = new BufferGeometry();
   const ring = [[1,.23,0],[0,.23,1],[-1,.23,0],[0,.23,-1]];
@@ -172,7 +173,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
   const boneMaterials = [0xcbd6e3,0x83c8d7,0xe7b38e].map(color=>{
     const material = boneStyle.clone(); material.color.setHex(color); return material;
   });
-  function nativeFrame(motion, frame, sample, offset) {
+  function nativeFrame(motion, frame, sample, color, active=true) {
     if (!motion) return;
     let nativeRig=nativeRigs.get(sample);
     if (!nativeRig) {
@@ -182,15 +183,23 @@ window.createKimodoViewport = async function (deps, pack, api) {
         const name = motion.names[i].toLowerCase();
         const bone = new Mesh(unitBone, boneMaterials[name.includes("left") ? 1 : name.includes("right") ? 2 : 0]);
         bone.userData.joint = i;
+        bone.userData.bodyMaterial = bone.material;
         nativeRig.add(bone);
       });
 
     }
     nativeRig.visible=true;
-    nativeRig.position.copy(vec(playback.nativeOrigin(sample))).negate();
-    if(offset)nativeRig.position.add(offset);
+    if (color && !nativeRig.userData.tint) nativeRig.userData.tint = boneStyle.clone();
+    if (color) {
+      const tint=nativeRig.userData.tint;
+      tint.color.set(color);
+      tint.transparent=!active;
+      tint.opacity=active ? 1 : .48;
+      tint.depthWrite=active;
+    }
     const points = motion.joints[frame-1], upAxis = new V(0,1,0);
     for (const bone of nativeRig.children) {
+      bone.material = color ? nativeRig.userData.tint : bone.userData.bodyMaterial;
       const i = bone.userData.joint;
       bone.position.copy(vec(points[motion.parents[i]]));
       const direction = vec(points[i]).sub(bone.position), length = direction.length();
@@ -496,7 +505,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
       gizmo.update(null);
       return;
     }
-    const origin = vec(t.p),
+    const origin = stagePoint(t.p),
       axes = t.axes.map(vec),
       pr = projectHandleAxes(cam, pane, origin, axes);
     const look = cam.position.clone().sub(origin).normalize(),
@@ -538,33 +547,26 @@ window.createKimodoViewport = async function (deps, pack, api) {
     const {values} = P.evaluate(s.targetPlan, s.f);
     const readout = document.getElementById("goalReadout");
     const origin = playback.nativeOrigin(s.baseSample);
-    if (!origin) {
-      readout.textContent = s.goalReadError || "正在读取原片起点…";
-      readout.dataset.points = "false";
-      return;
-    }
-    let offset = origin;
-    if (!s.native && s.variant === "IP") {
-      const base = s.baseSample;
-      if (playback.frameCount(base,"RM")) {
-        const rm = playback.jointTransform(base,"RM",s.f,"root").p;
-        const ip = playback.jointTransform(base,"IP",s.f,"root").p;
-        offset = [origin[0]+rm[0]-ip[0], origin[1]+rm[1]-ip[1], 0];
-      }
-    }
-    const placed = point => point.map((n,i)=>n-offset[i]);
-    const fromNative = point => point?.map((v,i) => v-origin[i]);
-    const atBone = name => s.native ? fromNative(s.native.joints[s.f-1][s.native.roles[name]]) :
+    const placed = p => s.nativeView ? p : p.map((n,i)=>n-origin[i]);
+    const atBone = name => s.native ? s.native.joints[s.f-1][s.native.roles[name]] :
       indices.has(name) ? playback.jointTransform(s.take.id,s.variant,s.f,name).p : null;
-    const root = s.native ? fromNative(s.native.route?.[s.f-1]) : atBone("root");
+    const root = s.native ? (s.native.route?.[s.f-1] ?? atBone("pelvis")) : atBone(names[rootIndex]);
+    const routeKeys = P.keys(s.targetPlan,"route");
+    for (const [i,key] of routeKeys.entries()) {
+      const previous=routeKeys[i-1], link=previous && s.targetPlan.tracks.route.links.find(l=>l.from===previous.id && l.to===key.id);
+      if (link && link.mode!=="hold") poly(routeShape(previous,key,link).map(placed),"#ffd16b",4.6,"6 4");
+      marker(placed(key.value),"#ffd16b",4);
+    }
     const readings = [];
+    const selected=s.lineup.find(c=>c.id===s.selected);
+    const ink=selected?.size>1 ? deps.sampleColor(selected.ordinal) : "#86d9ed";
     function position(title, target, actual) {
       const p = placed(target);
       marker(p,"#ffc968",5.5);
       if (!actual) return;
       poly([p,actual],"#ffc968",2,"4 3");
-      marker(actual,"#86d9ed",3.5);
-      readings.push(title+" "+(Math.hypot(...p.map((n,i)=>n-actual[i]))*100).toFixed(1)+" cm");
+      marker(actual,ink,3.5);
+      readings.push(title+"偏差 "+(Math.hypot(...p.map((n,i)=>n-actual[i]))*100).toFixed(1)+" cm");
     }
     if (values.route) {
       const actual = root && [root[0],root[1],0];
@@ -590,7 +592,8 @@ window.createKimodoViewport = async function (deps, pack, api) {
       }
     }
     readout.dataset.points = String(readings.length > 0);
-    readout.textContent = readings.length ? "目标偏差　"+readings.join("　") : Object.keys(values).length ? "本帧编排目标" : "本帧无空间目标";
+    readout.textContent = (readings.length ? readings.join("　") : Object.keys(values).length ? "本帧编排目标" : "本帧无空间目标") + (!s.nativeView && s.variant==="IP" && routeKeys.length ? " · 原地播放" : "");
+    readout.style.setProperty("--actual-color",ink);
   }
   function worldAxesForTarget(p,q) {
     for (const [i,color] of ["#eaa497","#a5d8a0","#9dc8e7"].entries()) {
@@ -618,7 +621,12 @@ window.createKimodoViewport = async function (deps, pack, api) {
         3,
       );
   }
-  function marks(s) {
+  function routeShape(a,b,link) {
+    return link.shape==="arc" && link.mode!=="hold"
+      ? Array.from({length:33},(_,i)=>P.arcPoint(a.value,b.value,link,i/32))
+      : [a.value,b.value];
+  }
+  function marks(s, lineup) {
     visited = new Set();
     shapes = [];
     if (s.mode === "plan") {
@@ -632,9 +640,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
         const height = (a) => [a[0], a[1], 0.015];
         if (link && k.f > prev.f) {
           const arc = link?.shape === "arc" && link.mode !== "hold";
-          const path = arc
-            ? Array.from({ length: 33 }, (_, j) => height(P.arcPoint(prev.value, k.value, link, j / 32)))
-            : [height(prev.value), height(k.value)];
+          const path = routeShape(prev,k,link).map(height);
           poly(path, "#9fe3be", 2, link && link.mode !== "hold" ? "" : "4 5");
           if (link.mode !== "hold" && s.between?.a === prev.id) {
             const c = height(arc ? P.arcControl(prev.value, k.value, link) : prev.value.map((n,i) => (n+k.value[i])/2));
@@ -746,7 +752,19 @@ window.createKimodoViewport = async function (deps, pack, api) {
           );
       }
     }
-    if (s.mode === "take" && s.take && s.targetPlan) reviewTargets(s);
+    if (s.mode === "take" && s.take && (!s.nativeView || s.native)) {
+      if (s.targetPlan) reviewTargets(s);
+      if (s.guides.path) for (const c of [...lineup].sort((a,b)=>Number(b.id===s.selected)-Number(a.id===s.selected))) {
+        const path=s.nativeView ? c.native?.route ?? c.native?.joints.map(j=>j[c.native.roles.pelvis]) : playback.groundPath(c.id,s.variant);
+        if (!path?.length) continue;
+        const ground=p=>[p[0],p[1],.018];
+        const color=c.color || "#86d9ed";
+        shapes.push(el("polyline",{points:path.map(p=>project(vec(ground(p))).slice(0,2).join(",")).join(" "),
+          stroke:color, "stroke-width":c.id===s.selected ? 3.2 : 2, "stroke-dasharray":c.id===s.selected ? "none" : "4 3", fill:"none", "stroke-linejoin":"round"}));
+        const [cx,cy]=project(vec(ground(path[Math.min(s.f,path.length)-1])));
+        shapes.push(el("circle",{cx,cy,r:3.6,fill:color,stroke:"#17202a","stroke-width":1}));
+      }
+    }
     if (s.mode === "take" && s.finishEdit) {
       for (const [bone, label] of Object.entries(jointLabels))
         dot(
@@ -775,25 +793,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
   // Frame the full performance once. Scrubbing or switching skeletons preserves the user's camera.
   let previousMode = "plan", framedBatch = null, retainedGroup=null;
   const cameraByMode = new Map();
-  const lineupAxis = new V(1,0,0);
-  let axisGroup = null;
-  function orientLineup(s) {
-    if (!s.cameraGroup || axisGroup === s.cameraGroup) return;
-    const eye = cam.position.clone().sub(stage.viewCamera.orbit.target);
-    const right = new V().crossVectors(sceneUp,eye);
-    if (right.lengthSq()>1e-8) lineupAxis.copy(right.normalize());
-    axisGroup=s.cameraGroup;
-  }
-  function displayOffset(item) {
-    const size=item.size || 1, order=item.order || 0;
-    const cols=size<=6 ? size : Math.ceil(Math.sqrt(size*2));
-    const row=Math.floor(order/cols), count=Math.min(cols,size-row*cols);
-    const x=(order%cols-(count-1)/2+(row%2)*.30)*1.45;
-    const depth=(row-(Math.ceil(size/cols)-1)/2)*3.4;
-    return lineupAxis.clone().multiplyScalar(x).addScaledVector(new V().crossVectors(sceneUp,lineupAxis),depth);
-  }
   function fitPerformance(s) {
-    orientLineup(s);
     const eye = cam.position.clone().sub(stage.viewCamera.orbit.target).normalize();
     const right = new V().crossVectors(sceneUp,eye).normalize();
     const vertical = new V().crossVectors(eye,right);
@@ -804,13 +804,9 @@ window.createKimodoViewport = async function (deps, pack, api) {
     };
     const body = Object.keys(jointLabels).map(name=>indices.get(name)).filter(Number.isInteger);
     const listed = s.lineup?.length ? [...s.lineup] : [s.take];
-    if (framedBatch!==s.cameraGroup && listed[0].size>listed.length) {
-      const first=listed[0], known=new Set(listed.map(c=>c.order));
-      for(let order=0;order<first.size;order++) if(!known.has(order)) listed.push({...first,order});
-    }
     for (const item of listed) {
       const actor = stage.actor(playback.actor(stage,item.id));
-      const shift = displayOffset(item);
+      const shift = vec(playback.nativeOrigin(item.id));
       for (const [variant,clip] of Object.entries(actor.take.clips)) {
         if (!playback.frameCount(item.id,variant)) continue;
         actor.pose(variant,0,false,false);
@@ -823,7 +819,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
         }
       }
       if (item.native) for (const joints of item.native.joints) for (const joint of joints) {
-        const p=vec(joint).sub(vec(playback.nativeOrigin(item.id))).add(shift);
+        const p=vec(joint);
         include(p);
       }
     }
@@ -848,17 +844,18 @@ window.createKimodoViewport = async function (deps, pack, api) {
       stage.restoreCameraView(cameraByMode.get(s.mode));
       previousMode = s.mode;
     }
-    if (planMode) axisGroup=null;
-    else orientLineup(s);
-    const lineup=(s.lineup||[]).map(c=>({...c,offset:displayOffset(c)}));
-    selectedOffset=lineup.find(c=>c.id===s.selected)?.offset || null;
+    const lineup=(s.lineup||[]).map(c=>({...c,
+      offset:vec(playback.nativeOrigin(c.id)), color:c.size>1 ? deps.sampleColor(c.ordinal) : null,
+    }));
+    selectedOffset=!planMode && s.take && !s.nativeView ? vec(playback.nativeOrigin(s.baseSample)) : null;
     const framing = s.cameraGroup;
-    if (!planMode && s.take && framedBatch !== framing && (lineup.length || s.finishEdit)) {
+    if (!planMode && s.take && framedBatch !== framing && ((lineup.length && s.fitReady) || s.finishEdit)) {
       if(retainedGroup!==s.cameraGroup)fitPerformance(s);
       framedBatch = framing;
     }
     stage.grid.visible = s.guides.grid;
     const options = {
+      activeOffset:selectedOffset,
       bones: s.guides.skin !== "mesh",
       bonesOnly: s.guides.skin === "bones",
       guides: {
@@ -866,12 +863,11 @@ window.createKimodoViewport = async function (deps, pack, api) {
         origin: s.guides.origin,
         body: !planMode && s.guides.body,
         root: !planMode && s.guides.root,
-        path: !planMode && s.guides.path,
       },
     };
     let issues = [];
     for(const group of nativeRigs.values())group.visible=false;
-    for(const item of lineup)if(s.nativeView)nativeFrame(item.native,s.f,item.id,item.offset);
+    for(const item of lineup)if(s.nativeView)nativeFrame(item.native,s.f,item.id,item.color,item.id===s.selected);
     if(!lineup.length && s.native)nativeFrame(s.native,s.f,s.take.id);
 
     selectionRing.visible=false;
@@ -879,8 +875,9 @@ window.createKimodoViewport = async function (deps, pack, api) {
       const selected=lineup.find(c=>c.id===s.selected);
       if(selected && (!s.nativeView || selected.native)){
         const actor=stage.actor(playback.actor(stage,selected.id));
-        actor.pose(s.variant,s.f-1,false,s.guides.skin!=="mesh",selected.offset);
-        const point=s.nativeView ? vec(selected.native.joints[s.f-1][selected.native.roles.pelvis]).sub(vec(playback.nativeOrigin(selected.id))).add(selected.offset) : actor.rootPosition;
+        actor.pose(s.variant,s.f-1,false,s.guides.skin!=="mesh",selected.offset,selected.color);
+        const point=s.nativeView ? vec(selected.native.joints[s.f-1][selected.native.roles.pelvis]) : actor.rootPosition;
+        selectionRing.material.color.set(selected.color || "#b8c7d2");
         selectionRing.position.set(point.x,0,point.z);selectionRing.visible=true;
       }
     }
@@ -907,7 +904,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
       playback.draw(stage, s.nativeView ? null : s.take, s.variant, s.f, options, s.nativeView ? [] : lineup);
     }
     placeLabels(lineup,s);
-    marks(s);
+    marks(s,lineup);
     api.afterDraw(issues);
     const t = planMode ? api.target() : null;
     const guided = planMode && P.keys(s.plan, "route").length > 0 && !P.frameValue(s.plan, "route", s.f);
@@ -997,7 +994,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
       if(s.nativeView){
         if(!c.native)continue;
         const pts=c.native.joints[s.f-1].map(p=>{
-          const v=vec(p).sub(vec(playback.nativeOrigin(c.id))).add(c.offset);
+          const v=vec(p);
           const [x,y,z]=project(v);return {x,y,z};
         });
         segments=c.native.parents.flatMap((p,i)=>p<0?[]:[{a:pts[p],b:pts[i]}]);
@@ -1015,7 +1012,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
       }
       const {label,line}=labels.get(c.id);
       const anchor=s.nativeView
-        ? vec(c.native.joints[s.f-1][c.native.roles.pelvis]).sub(vec(playback.nativeOrigin(c.id))).add(c.offset)
+        ? vec(c.native.joints[s.f-1][c.native.roles.pelvis])
         : stage.actor(playback.actor(stage,c.id)).rootPosition.clone();
       anchor.y=0;
       const [x,y,z]=project(anchor);
@@ -1025,6 +1022,8 @@ window.createKimodoViewport = async function (deps, pack, api) {
       label.setAttribute("aria-label",c.name);
       label.setAttribute("aria-pressed",String(c.id===s.selected));
       label.style.order=c.order;
+      label.style.setProperty("--take-color",c.color || "#b8c7d2");
+      line.style.stroke=c.color || "";
       label.hidden=!dense && (z < -1 || z > 1 || x<0 || x>view.clientWidth);
       line.style.display="none";
       if(!label.hidden)items.push({label,line,id:c.id,order:c.order,x,y});
@@ -1081,10 +1080,9 @@ window.createKimodoViewport = async function (deps, pack, api) {
     draw,
     home,
     ankleAboveGround,
-    camera: () => ({...stage.cameraView(),lineupAxis:lineupAxis.toArray()}),
+    camera: () => stage.cameraView(),
     setCamera: (view) => {
       retainedGroup=api.state().cameraGroup;
-      lineupAxis.fromArray(view.lineupAxis);axisGroup=retainedGroup;
       stage.restoreCameraView(view);
       invalidate();
     },

@@ -116,7 +116,7 @@ window.startKimodoDirector = async function (deps, pack) {
     plan: P.blank(),
     records: [],
     jobs: [],
-    guides: { grid: true, origin: false, body: false, root: false, path: false, skin: "mesh" },
+    guides: { grid: true, origin: false, body: false, root: false, path: true, skin: "mesh" },
   });
   const db = { ...defaultStore(), ...deps.workflow.read() };
   let opening = 0;
@@ -158,7 +158,7 @@ window.startKimodoDirector = async function (deps, pack) {
     captureAt = 1;
   let pendingPose = null,
     shelfOpen = !matchMedia("(max-width:720px)").matches,
-    nativeMotion = null, wantsNative = false, nativeLoad = 0, showGoals = false,
+    nativeMotion = null, wantsNative = false, nativeLoad = 0, showGoals = true,
     stored = true;
   let zoom = 1,
     drag = null,
@@ -438,6 +438,16 @@ window.startKimodoDirector = async function (deps, pack) {
     render();
     if (reveal) revealKey(lane, key);
   }
+  const routeSnapshots = new WeakMap();
+  function reviewPlan() {
+    const p=take?.plan;
+    if (!p || !Object.values(p.tracks).some(t=>t.keys.length)) return null;
+    if (deps.workflow.displayRole===deps.workflow.role) return p;
+    // World route targets also apply to another character. Bone targets belong to the authored rig.
+    if (!p.tracks.route?.keys.length) return null;
+    if (!routeSnapshots.has(p)) routeSnapshots.set(p,{...p,tracks:{route:p.tracks.route}});
+    return routeSnapshots.get(p);
+  }
   function state() {
     if (mode === "take")
       return {
@@ -445,12 +455,11 @@ window.startKimodoDirector = async function (deps, pack) {
         take: take ? { id: nativeMotion ? take.id : finish.media() } : null,
         native: nativeMotion,
         nativeView: wantsNative && !finish.draft(),
-        lineup: comparison.actors(), groupSize:comparison.groupSize(),
+        lineup: comparison.actors(), groupSize:comparison.groupSize(), fitReady:comparison.allVisibleReady(),
         selected: take?.id,
         cameraGroup: take?.batch || take?.recipe?.base || take?.id,
         baseSample: take?.recipe?.base ?? take?.id,
-        targetPlan: showGoals && deps.workflow.displayRole===deps.workflow.role ? take?.plan : null,
-        goalReadError,
+        targetPlan: showGoals ? reviewPlan() : null,
         finishEdit: !nativeMotion && finish.editableFrame(),
         finishBone: finish.draft()?.bone,
         snap,
@@ -1970,7 +1979,7 @@ window.startKimodoDirector = async function (deps, pack) {
         boundsItem(sel, selectedRange[0], Math.min(n, selectedRange[1]), n);
         rail.append(sel);
       }
-      if (showGoals && take.plan) reviewRows(take.plan,n);
+      if (showGoals && reviewPlan()) reviewRows(reviewPlan(),n);
       finish.tracks(row, boundsItem, n);
     }
     $("rows").replaceChildren(rowBatch);
@@ -2216,15 +2225,6 @@ window.startKimodoDirector = async function (deps, pack) {
     edit(p => { if (name) p.project = name; else delete p.project; });
     render();
   });
-  let goalReadError = "";
-  function loadGoalOrigin() {
-    goalReadError = "";
-    if (!showGoals || !take?.plan || scene.playback.nativeOrigin(take.id)) return;
-    const sample = take.id;
-    scene.playback.nativeFor(sample).then(() => scene.invalidate()).catch(error => {
-      if (take?.id === sample) { goalReadError = error.message; scene.invalidate(); }
-    });
-  }
   async function displaySource(native) {
     const request = ++nativeLoad;
     wantsNative = native;
@@ -2275,7 +2275,7 @@ window.startKimodoDirector = async function (deps, pack) {
     const versions = ["RM", "IP"].filter(
       (v) => (!take.variant || take.variant === v) && lengthOf(take.id, v),
     );
-    const signature = JSON.stringify([peers.map((c) => [c.id, c.name]), versions, Boolean(nativeMotion), Boolean(finish.draft()), Boolean(take.plan), characterName]);
+    const signature = JSON.stringify([peers.map((c) => [c.id, c.name]), versions, Boolean(nativeMotion), Boolean(finish.draft()), Boolean(reviewPlan()), characterName]);
     if (signature !== resultMenuSignature) {
       resultMenuSignature = signature;
       bar.replaceChildren();
@@ -2303,8 +2303,8 @@ window.startKimodoDirector = async function (deps, pack) {
       format.disabled = versions.length < 2;
       format.hidden=Boolean(nativeMotion);
       bar.append(format);
-      if (take.plan && deps.workflow.displayRole===deps.workflow.role) {
-        const targets=button("编排目标",()=>{showGoals=!showGoals; loadGoalOrigin(); render();},{title:"显示编排目标", pressed:showGoals});
+      if (reviewPlan()) {
+        const targets=button("编排目标",()=>{showGoals=!showGoals; render();},{title:"显示编排目标", pressed:showGoals});
         targets.dataset.reviewGoals=""; bar.append(targets);
       }
     }
@@ -2312,7 +2312,7 @@ window.startKimodoDirector = async function (deps, pack) {
     bar.querySelector("[data-review-goals]")?.setAttribute("aria-pressed", String(showGoals));
   }
   const comparison = window.createKimodoComparison({
-    $, playback:()=>scene?.playback, render, say,
+    $, playback:()=>scene?.playback, render, say, sampleColor:deps.sampleColor,
     current:()=>({review:mode==="take",take,variant,native:wantsNative,draft:Boolean(finish.draft())}),
     choose:(c,peers,continuePlayback)=>openSample(c,true,takeFrame,variant,peers,true,continuePlayback),
     clear:()=>{opening++;nativeLoad++;stop();take=null;nativeMotion=null;takeRange=null;showReference=false;},
@@ -2412,7 +2412,6 @@ window.startKimodoDirector = async function (deps, pack) {
     comparison.group(pickList(),a,keepComparison,resumeView?.visible);
     takeFrame = P.clamp(seek, 1, duration());
     captureAt = deps.workflow.libraryOpen ? deps.workflow.authorFrame : planFrame;
-    loadGoalOrigin();
     render();
     if (resumeView) {
       if(resumeView.camera) scene.setCamera(resumeView.camera);
@@ -2763,7 +2762,7 @@ window.startKimodoDirector = async function (deps, pack) {
   }
   function jump(next) {
     stop();
-    const target = mode === "plan" ? plan : showGoals ? take?.plan : null;
+    const target = mode === "plan" ? plan : showGoals ? reviewPlan() : null;
     const marks =
       target
         ? [
@@ -2813,7 +2812,7 @@ window.startKimodoDirector = async function (deps, pack) {
     }
     library.show(mode === "take" && shelfOpen);
     $("libraryMode").hidden = mode !== "take";
-    $("goalReadout").hidden = !(mode === "take" && take?.plan && showGoals && deps.workflow.displayRole===deps.workflow.role);
+    $("goalReadout").hidden = !(mode === "take" && showGoals && reviewPlan());
     $("workPage").dataset.mode = mode;
     $("workPage").dataset.empty = String(mode === "take" && !take && !comparison.hasGroup());
     $("resultTools").hidden = mode !== "take";
@@ -2856,7 +2855,8 @@ window.startKimodoDirector = async function (deps, pack) {
     if (overlay)
       $("overlayBadge").textContent = "参考 · " + overlay.name + " " + overlay.variant + "　×";
     $("overlayBadge").title = "移除只读叠加";
-    $("takeGuides").hidden = mode !== "take" || !take || wantsNative;
+    $("takeGuides").hidden = mode !== "take" || !take;
+    $("showBody").parentElement.hidden = $("showRoot").parentElement.hidden = wantsNative;
     $("roleSurface").hidden = mode==="take" && wantsNative;
     $("sequenceName").textContent =
       mode === "plan"
@@ -2889,8 +2889,8 @@ window.startKimodoDirector = async function (deps, pack) {
       mode === "take" ? "删除选中的局部修改" : "删除选中的关键帧",
     );
     for (const [id, label] of [
-      ["prev", mode === "plan" || showGoals && take?.plan ? "上一个关键帧" : "跳到第一帧"],
-      ["next", mode === "plan" || showGoals && take?.plan ? "下一个关键帧" : "跳到最后一帧"],
+      ["prev", mode === "plan" || showGoals && reviewPlan() ? "上一个关键帧" : "跳到第一帧"],
+      ["next", mode === "plan" || showGoals && reviewPlan() ? "下一个关键帧" : "跳到最后一帧"],
     ]) {
       $(id).title = label;
       $(id).setAttribute("aria-label", label);

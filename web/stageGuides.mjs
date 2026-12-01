@@ -1,4 +1,4 @@
-import {BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Mesh, Vector3} from "./vendor/three-fbx.mjs";
+import {BufferGeometry, Float32BufferAttribute, Mesh, Vector3} from "./vendor/three-fbx.mjs";
 
 const up=new Vector3(0,1,0);
 // The existing UE +X/+Y controls use the FBX CoordAxis/FrontAxis respectively.
@@ -71,11 +71,6 @@ function readHeading(values,offset,bindForward,placement,out){
     out.normalize();return true;
 }
 
-function lines(positions,color){
-    const geometry=new BufferGeometry();
-    geometry.setAttribute("position",new Float32BufferAttribute(positions,3));
-    return new LineSegments(geometry,new LineBasicMaterial({color}));
-}
 function arrow(color,length,hollow){
     const p=[],shaft=.016,wing=.084,neck=length-.15;
     function tri(a,b,c){for(const [x,z] of [a,b,c,c,b,a])p.push(x,0,z);}
@@ -93,56 +88,12 @@ function arrow(color,length,hollow){
     mesh.material.depthWrite=false;return mesh;
 }
 
-function pathGeometry(actor,mode){
-    const rig=actor.rig,clip=actor.take.clips[mode],carrier=actor.guideBones.carrier;
-    const frames=clip.frames;
-    const stride=rig.bones.length*12,axis=new Vector3(...rig.up),scale=rig.unit_cm/100;
-    const points=[];
-    let total=0;
-    for(let k=0;k<frames;k++){
-        const p=actor.positionAt(clip.offset+k*stride,carrier).clone();
-        p.addScaledVector(axis,-p.dot(axis)+.014/scale);
-        if(k)total+=p.distanceTo(points[k-1]);
-        points.push(p);
-    }
-    const vertices=[],dash=Math.max(.09/scale,total/1600),gap=dash*.52;
-    const put=(a,b)=>vertices.push(a.x,a.y,a.z,b.x,b.y,b.z);
-    let walked=0;
-    const p=new Vector3(),q=new Vector3();
-    for(let i=1;i<points.length;i++){
-        const a=points[i-1],b=points[i],length=a.distanceTo(b);
-        if(length<1e-10)continue;
-        const repeat=dash+gap,phase=walked%repeat;
-        let start=phase<dash?-phase:repeat-phase;
-        for(;start<length;start+=repeat){
-            p.lerpVectors(a,b,Math.max(0,start)/length);
-            q.lerpVectors(a,b,Math.min(length,start+dash)/length);put(p,q);
-        }
-        walked+=length;
-    }
-    if(total*scale>=1e-7){
-        // Keep the exact final ground position visible when it falls inside a dash gap.
-        const end=points.at(-1),previous=points.findLast(point=>point.distanceToSquared(end)>1e-16);
-        if(previous)put(p.lerpVectors(end,previous,Math.min(1,.018/(scale*previous.distanceTo(end)))),end);
-    }else if(points.length){
-        // A closed ring represents a zero-travel clip without inventing a travel direction.
-        const x=new Vector3(1,0,0);if(Math.abs(x.dot(axis))>.9)x.set(0,0,1);
-        x.cross(axis).normalize();const z=new Vector3().crossVectors(x,axis);
-        const ring=a=>points[0].clone().addScaledVector(x,.043/scale*Math.cos(a)).addScaledVector(z,.043/scale*Math.sin(a));
-        for(let i=0;i<24;i++)put(ring(i*Math.PI/12),ring((i+1)*Math.PI/12));
-    }
-    const geom=new BufferGeometry();geom.setAttribute("position",new Float32BufferAttribute(vertices,3));return geom;
-}
-
 export class StageGuides{
     constructor(scene){
         this.scene=scene;this.showAxes=false;
         this.body=arrow("#78e6a9",.47,false);this.body.name="CurrentBodyHeading";
         this.root=arrow("#a5a2ff",.66,true);this.root.name="CurrentCarrierHeading";
-        this.path=lines([],"#61dffd");this.empty=this.path.geometry;this.path.name="ActualGroundTrajectory";
-        this.path.material.transparent=true;this.path.material.depthWrite=false;this.path.matrixAutoUpdate=false;
-        this.path.frustumCulled=false;
-        scene.add(this.path,this.body,this.root);this.direction=new Vector3();this.tip=new Vector3();
+        scene.add(this.body,this.root);this.direction=new Vector3();this.tip=new Vector3();
         this.setAxes();
     }
     setAxes(rig,orientation){
@@ -190,7 +141,7 @@ export class StageGuides{
     }
     update(flags,actor,mode){
         this.showAxes=Boolean(flags?.axes);
-        this.root.visible=this.body.visible=this.path.visible=false;
+        this.root.visible=this.body.visible=false;
         if(!actor||!mode)return;
         const {carrier,pelvis,root}=actor.guideBones;
         const base=actor.take.clips[mode].offset+actor.displayedIndex*actor.rig.bones.length*12;
@@ -204,18 +155,9 @@ export class StageGuides{
         };
         direct(this.root,carrier,root>=0?actor.bindForward.root:actor.bindForward.pelvis,flags?.root,.025);
         direct(this.body,pelvis,actor.bindForward.pelvis,flags?.body,.026);
-        if(flags?.path&&carrier>=0){
-            const cache=actor.guidePaths;
-            if(!cache.has(mode))cache.set(mode,pathGeometry(actor,mode));
-            this.path.geometry=cache.get(mode);this.path.matrix.copy(place);
-            const e=this.path.matrix.elements;e[1]=e[5]=e[9]=0;e[13]=.014;
-            this.path.matrixWorldNeedsUpdate=true;
-            this.path.visible=true;this.path.material.opacity=1;
-        }
     }
     dispose(){
-        this.path.geometry=this.empty;
-        for(const node of [this.root,this.body,this.path]){
+        for(const node of [this.root,this.body]){
             node.removeFromParent();node.geometry.dispose();node.material.dispose();
         }
     }

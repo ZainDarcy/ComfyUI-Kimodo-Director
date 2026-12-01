@@ -1,5 +1,5 @@
 import * as three from "../vendor/three-fbx.mjs";
-import {Stage,parseRig} from "../stage.mjs";
+import {Stage,parseRig,sampleColor} from "../stage.mjs";
 import {createGizmo,projectHandleAxes} from "../gizmo.mjs";
 import {uuid} from "../uuid.mjs";
 import {attachPresetPicker} from "../presetPicker.mjs";
@@ -294,7 +294,8 @@ window.startDirectorHost = async function(bridge) {
             async loadMedia(item) {
                 const response = await bridge.fetch(url(item)+"/"+item.number+"/poses?"+new URLSearchParams({target:displayRole}));
                 if (!response.ok) throw Error((await response.text()) || "角色预览未能载入。");
-                return {buffer:await response.arrayBuffer(),clips:JSON.parse(response.headers.get("X-Kimodo-Clips"))};
+                return {buffer:await response.arrayBuffer(), clips:JSON.parse(response.headers.get("X-Kimodo-Clips")),
+                    origin:JSON.parse(response.headers.get("X-Kimodo-Origin"))};
             },
             async export(take, mode) {
                 const source=takes.find(t=>t.id===(take.recipe?.base ?? take.id));
@@ -305,7 +306,7 @@ window.startDirectorHost = async function(bridge) {
                     url:bridge.url("/view?"+new URLSearchParams({type:"output",...result}))};
             },
         };
-        await window.startKimodoDirector({...three,Stage,parseRig,createGizmo,projectHandleAxes,bindFlyout,workflow,generation},{rig,mesh,takes});
+        await window.startKimodoDirector({...three,Stage,parseRig,sampleColor,createGizmo,projectHandleAxes,bindFlyout,workflow,generation},{rig,mesh,takes});
         async function resume() {
             const jobs = Object.values(state.documents).flatMap(d=>d.jobs || []).filter(j=>j.submitted && !j.error);
             if (!jobs.length) return;

@@ -2218,8 +2218,8 @@ footer,
 .reviewBand { position:absolute; top:38%; height:24%; background:var(--track); opacity:.4; border-radius:3px; pointer-events:none; }
 .key.reviewKey { cursor:pointer; }
 #orbit[data-tentative=true] > svg[aria-label] > g[aria-hidden] { opacity:.5; }
-#goalReadout[data-points=true]::before { content:"● 目标"; color:#ffc968; margin-right:.5em; }
-#goalReadout[data-points=true]::after { content:"● 实际"; color:#86d9ed; margin-left:.5em; }
+#goalReadout[data-points=true]::before { content:"┄ 编排"; color:#ffd16b; margin-right:.5em; }
+#goalReadout[data-points=true]::after { content:"● 实际"; color:var(--actual-color,#86d9ed); margin-left:.5em; }
 
 .sourceSwitch { display:inline-flex; gap:2px; }
 #compactRole { display:none; }
@@ -2252,7 +2252,8 @@ footer,
 #candidateLabels line { stroke:#a4b6c6; stroke-width:1.25px; }
 #candidateLabels line.selected { stroke:#ffce83; }
 .candidateTag { position:absolute; pointer-events:auto; min-height:23px; border:1px solid #768797; background:#172330f5; border-radius:12px; padding:2px 9px; max-width:145px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.candidateTag[aria-pressed="true"] { color:#12202c; background:#ffca78; border-color:#ffe2b3; }
+.candidateTag::before, #candidateChecks label::after { content:""; display:inline-block; width:.58em; height:.58em; border-radius:50%; background:var(--take-color,#b8c7d2); }
+.candidateTag::before { margin-right:.4em; }
 #candidateChecks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:125px; overflow:auto; }
 #candidateVisibility button { margin:3px; }
 
@@ -2264,7 +2265,7 @@ footer,
 #export { max-width:min(48vw,300px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #displayPanel { max-height:min(380px,65vh); overflow:auto; }
 
-#candidateLabels .candidateTag[aria-pressed="true"] { color:#192431; background:#ffce83; border-color:#ffe3b2; }
+#candidateLabels .candidateTag[aria-pressed="true"] { color:#fff; background:#293849; border-color:var(--take-color,#eee); box-shadow:inset 0 0 0 1px var(--take-color,#eee); }
 #candidateLabels .candidateMore { position:absolute; pointer-events:auto; box-sizing:border-box; width:24px; min-height:23px; height:23px; padding:0; border-radius:12px; background:#152535eb; }
 
 /* A large batch keeps a stable numbered picker when names cannot fit at the actors' feet. */
