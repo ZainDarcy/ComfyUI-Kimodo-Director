@@ -110,7 +110,8 @@ window.startDirectorHost = async function(bridge) {
         const roleQuery = "?"+new URLSearchParams({target:displayRole});
         const [rig, meshResponse] = await Promise.all([json("/kimodo-director/character/bind"+roleQuery),bridge.fetch("/kimodo-director/character/mesh"+roleQuery)]);
         if (!meshResponse.ok) throw Error("角色网格读取失败。");
-        const mesh = await meshResponse.arrayBuffer();
+        // Read in the viewport's realm. FBXLoader checks embedded image buffers with instanceof.
+        const mesh = await new Response(meshResponse.body).arrayBuffer();
         rig.displayName = roles.find(item=>item.value===displayRole)?.name || "当前角色";
         const labels = {...window.KimodoPlan.parts,spine_01:"下脊柱",spine_02:"腰椎",spine_03:"中脊柱",spine_04:"上脊柱",
             neck_01:"颈",neck_02:"上颈",clavicle_l:"左锁骨",clavicle_r:"右锁骨",ball_l:"左前掌",ball_r:"右前掌"};

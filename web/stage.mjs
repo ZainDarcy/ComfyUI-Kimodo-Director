@@ -19,11 +19,23 @@ const whitePixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAA
 export async function parseRig(buffer) {
     if (!buffer) return null;
     const manager = new LoadingManager();
-    manager.setURLModifier(url => /^(data:|blob:)/i.test(url) ? url : whitePixel);
+    const embeddedUrls = new Set();
+    manager.setURLModifier(url => {
+        if (url.startsWith("blob:")) {
+            embeddedUrls.add(url);
+            return url;
+        }
+        return url.startsWith("data:") ? url : whitePixel;
+    });
     let loading = false;
     const finished = new Promise(resolve => { manager.onStart=()=>{loading=true;}; manager.onLoad=resolve; });
-    const model = new FBXLoader(manager).parse(buffer, "");
-    if (loading) await finished;
+    let model;
+    try {
+        model = new FBXLoader(manager).parse(buffer, "");
+        if (loading) await finished;
+    } finally {
+        for (const url of embeddedUrls) URL.revokeObjectURL(url);
+    }
     const lods = new Map();
     model.traverse(o => {
         if (!o.isMesh) return;
@@ -239,10 +251,10 @@ export class Stage {
         this.forwardMarker = makeGroundArrow();
         this.rigForward = new Vector3();
         this.labelPoint = new Vector3();
-        this.scene.add(this.grid, this.forwardMarker, new HemisphereLight(0xffffff,0x969696,2));
+        this.scene.add(this.grid, this.forwardMarker, new HemisphereLight(0xffffff,0x92979d,1.15));
         this.guides=new StageGuides(this.scene);
         this.guideHud=view.querySelectorAll("#notice,.viewportTitle,#viewState");
-        for (const [color, power, xyz] of [[0xffffff,2.2,[-2,4,3]], [0xffffff,1.3,[2,2,-2]]]) {
+        for (const [color, power, xyz] of [[0xffffff,1.65,[-2,4,3]], [0xffffff,0.65,[2,2,-2]]]) {
             const light = new DirectionalLight(color,power); light.position.set(...xyz); this.scene.add(light);
         }
         const camera = new PerspectiveCamera(35,1,.025,250);
