@@ -197,7 +197,7 @@ window.createKimodoViewport = async function (deps, pack, api) {
       tint.opacity=active ? 1 : .48;
       tint.depthWrite=active;
     }
-    const points = motion.joints[frame-1], upAxis = new V(0,1,0);
+    const points = motion.joints[Math.min(frame,motion.joints.length)-1], upAxis = new V(0,1,0);
     for (const bone of nativeRig.children) {
       bone.material = color ? nativeRig.userData.tint : bone.userData.bodyMaterial;
       const i = bone.userData.joint;
@@ -548,9 +548,10 @@ window.createKimodoViewport = async function (deps, pack, api) {
     const readout = document.getElementById("goalReadout");
     const origin = playback.nativeOrigin(s.baseSample);
     const placed = p => s.nativeView ? p : p.map((n,i)=>n-origin[i]);
-    const atBone = name => s.native ? s.native.joints[s.f-1][s.native.roles[name]] :
+    const showActual = !s.candidates.length || s.lineup.some(c=>c.id===s.selected);
+    const atBone = name => !showActual ? null : s.native ? s.native.joints[s.f-1][s.native.roles[name]] :
       indices.has(name) ? playback.jointTransform(s.take.id,s.variant,s.f,name).p : null;
-    const root = s.native ? (s.native.route?.[s.f-1] ?? atBone("pelvis")) : atBone(names[rootIndex]);
+    const root = !showActual ? null : s.native ? (s.native.route?.[s.f-1] ?? atBone("pelvis")) : atBone(names[rootIndex]);
     const routeKeys = P.keys(s.targetPlan,"route");
     for (const [i,key] of routeKeys.entries()) {
       const previous=routeKeys[i-1], link=previous && s.targetPlan.tracks.route.links.find(l=>l.from===previous.id && l.to===key.id);
@@ -803,7 +804,15 @@ window.createKimodoViewport = async function (deps, pack, api) {
       lo.min(screenPoint); hi.max(screenPoint);
     };
     const body = Object.keys(jointLabels).map(name=>indices.get(name)).filter(Number.isInteger);
-    const listed = s.lineup?.length ? [...s.lineup] : [s.take];
+    const listed=s.candidates.length ? s.lineup : [s.take];
+    if(s.targetPlan) {
+      const keys=P.keys(s.targetPlan,"route");
+      for(const [i,key] of keys.entries()) {
+        include(vec(key.value));
+        const prev=keys[i-1], link=prev && s.targetPlan.tracks.route.links.find(l=>l.from===prev.id && l.to===key.id);
+        if(link?.shape==="arc") for(const p of routeShape(prev,key,link)) include(vec(p));
+      }
+    }
     for (const item of listed) {
       const actor = stage.actor(playback.actor(stage,item.id));
       const shift = vec(playback.nativeOrigin(item.id));
@@ -868,7 +877,6 @@ window.createKimodoViewport = async function (deps, pack, api) {
     let issues = [];
     for(const group of nativeRigs.values())group.visible=false;
     for(const item of lineup)if(s.nativeView)nativeFrame(item.native,s.f,item.id,item.color,item.id===s.selected);
-    if(!lineup.length && s.native)nativeFrame(s.native,s.f,s.take.id);
 
     selectionRing.visible=false;
     if(!planMode && s.selected && s.groupSize>1){
@@ -901,7 +909,12 @@ window.createKimodoViewport = async function (deps, pack, api) {
         frameFor: (n) => (n === 1 ? 1 : Math.min(s.f, playback.frameCount(overlay.id, variant)) - 1),
       });
     } else {
-      playback.draw(stage, s.nativeView ? null : s.take, s.variant, s.f, options, s.nativeView ? [] : lineup);
+      const drawTake=!s.nativeView && (lineup.length || !s.candidates.length) ? s.take : null;
+      if(s.candidates.length && !lineup.some(c=>c.id===s.selected)) {
+        options.guides.body=false;
+        options.guides.root=false;
+      }
+      playback.draw(stage,drawTake,s.variant,s.f,options,s.nativeView ? [] : lineup);
     }
     placeLabels(lineup,s);
     marks(s,lineup);
@@ -985,48 +998,60 @@ window.createKimodoViewport = async function (deps, pack, api) {
   function placeLabels(lineup,s) {
     hits=[];
     const items=[],present=new Set();
-    const dense=s.groupSize>3 && view.clientWidth/s.groupSize<85;
+    const dense=s.groupSize>3 && view.clientWidth/s.groupSize<123;
     const pickerParent=dense ? view.closest(".viewportPanel") : view;
-    if(labelHost.parentElement!==pickerParent)pickerParent.append(labelHost);
+    if(labelHost.parentElement!==pickerParent) {
+      if(dense) pickerParent.insertBefore(labelHost,document.getElementById("viewOptions"));
+      else pickerParent.append(labelHost);
+    }
     labelHost.classList.toggle("dense",dense);
-    for (const c of lineup) {
-      let segments;
-      if(s.nativeView){
-        if(!c.native)continue;
-        const pts=c.native.joints[s.f-1].map(p=>{
-          const v=vec(p);
-          const [x,y,z]=project(v);return {x,y,z};
-        });
-        segments=c.native.parents.flatMap((p,i)=>p<0?[]:[{a:pts[p],b:pts[i]}]);
-      }else{
-        segments=stage.projectedBoneSegments(playback.actor(stage,c.id),s.variant,s.f-1);
+    const visibleActors=new Map(lineup.map(c=>[c.id,c]));
+    for (const c of s.candidates || []) {
+      const actor=visibleActors.get(c.id);
+      let ground;
+      if(actor && (!s.nativeView || actor.native)) {
+        let segments;
+        if(s.nativeView){
+          const frame=actor.native.joints[Math.min(s.f,actor.native.joints.length)-1];
+          const pts=frame.map(p=>{const [x,y,z]=project(vec(p));return {x,y,z};});
+          segments=actor.native.parents.flatMap((p,i)=>p<0?[]:[{a:pts[p],b:pts[i]}]);
+          ground=vec(frame[actor.native.roles.pelvis]);
+        }else{
+          const number=playback.actor(stage,c.id);
+          segments=stage.projectedBoneSegments(number,s.variant,s.f-1);
+          ground=stage.actor(number).rootPosition.clone();
+        }
+        hits.push({id:c.id,segments});
       }
-      if(!segments.length)continue;
-      hits.push({id:c.id,segments});
       present.add(c.id);
       if(!labels.has(c.id)){
-        const label=document.createElement("button"),line=document.createElementNS(leaders.namespaceURI,"line");
+        const label=document.createElement("div"), eye=document.createElement("button"), name=document.createElement("button");
+        const line=document.createElementNS(leaders.namespaceURI,"line");
         label.className="candidateTag";label.dataset.candidate=c.id;
-        label.onclick=()=>api.chooseCandidate(c.id);
-        labels.set(c.id,{label,line});labelHost.append(label);leaders.append(line);
+        eye.className="candidateEye";eye.append(api.icon("eye"),api.icon("eyeOff"));
+        eye.onclick=()=>api.toggleCandidate(c.id);
+        name.className="candidateName";name.onclick=()=>api.chooseCandidate(c.id);
+        label.append(eye,name);
+        labels.set(c.id,{label,eye,name,line});labelHost.append(label);leaders.append(line);
       }
-      const {label,line}=labels.get(c.id);
-      const anchor=s.nativeView
-        ? vec(c.native.joints[s.f-1][c.native.roles.pelvis])
-        : stage.actor(playback.actor(stage,c.id)).rootPosition.clone();
-      anchor.y=0;
-      const [x,y,z]=project(anchor);
+      const entry=labels.get(c.id), {label,eye,name,line}=entry;
+      if(ground){ground.y=0;entry.anchor=ground;}
+      const [x,y,z]=entry.anchor ? project(entry.anchor) : [view.clientWidth/2,view.clientHeight*.78,0];
       const title=dense ? String(c.ordinal) : c.name;
-      if(label.textContent!==title)label.textContent=title;
-      label.title=c.name;
-      label.setAttribute("aria-label",c.name);
-      label.setAttribute("aria-pressed",String(c.id===s.selected));
+      if(name.textContent!==title)name.textContent=title;
+      name.title=c.name;name.setAttribute("aria-label","选择"+c.name);
+      name.setAttribute("aria-pressed",String(c.id===s.selected));
+      eye.title=(c.shown ? "隐藏" : "显示")+c.name;
+      eye.setAttribute("aria-label",eye.title);eye.setAttribute("aria-pressed",String(c.shown));
+      eye.disabled=name.disabled=!c.available;
+      label.dataset.selected=String(c.id===s.selected);
+      label.dataset.shown=String(c.shown);
       label.style.order=c.order;
-      label.style.setProperty("--take-color",c.color || "#b8c7d2");
-      line.style.stroke=c.color || "";
-      label.hidden=!dense && (z < -1 || z > 1 || x<0 || x>view.clientWidth);
+      label.style.setProperty("--take-color",s.groupSize>1 ? deps.sampleColor(c.ordinal) : "#b8c7d2");
+      line.style.stroke="var(--take-color)";
+      line.style.setProperty("--take-color",label.style.getPropertyValue("--take-color"));
       line.style.display="none";
-      if(!label.hidden)items.push({label,line,id:c.id,order:c.order,x,y});
+      items.push({label,line,id:c.id,order:c.order,x,y,drawLeader:Boolean(ground) && z>=-1 && z<=1});
     }
     for(const [id,{label,line}] of labels)if(!present.has(id)){label.remove();line.remove();labels.delete(id);}
     const active=items.find(i=>i.id===s.selected);
@@ -1038,13 +1063,13 @@ window.createKimodoViewport = async function (deps, pack, api) {
       item.height=item.label.offsetHeight;
     }
     positionNames(items,view.clientWidth,view.clientHeight);
-    for(const {label,line,x,y,left,top,nameWidth} of items){
+    for(const {label,line,x,y,left,top,nameWidth,drawLeader} of items){
       label.style.left=left+"px";label.style.top=top+"px";
       const endX=left+nameWidth/2;
-      if(Math.hypot(x-endX,y-top)>10){
+      if(drawLeader && Math.hypot(x-endX,y-top)>10){
         line.setAttribute("x1",x);line.setAttribute("y1",y);
         line.setAttribute("x2",endX);line.setAttribute("y2",top);
-        line.classList.toggle("selected",label.getAttribute("aria-pressed")==="true");
+        line.classList.toggle("selected",label.dataset.selected==="true");
         line.style.display="";
       }
     }

@@ -18,6 +18,7 @@ window.startKimodoDirector = async function (deps, pack) {
     heading: "M5 19l6-15 8 15-8-4z",
     rig: "M10 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 7v7m-7-5 7 2 7-2m-7 5-4 7m4-7 4 7",
     eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+    eyeOff: "M3 3l18 18 M10.6 5.1C17 4 22 12 22 12a20 20 0 0 1-3.4 3.8 M6.2 6.4A20 20 0 0 0 2 12s4 7 10 7a11 11 0 0 0 4.1-.8 M9.3 10.5a3 3 0 0 0 4.2 4.2",
     frame: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
     search: "M14 14l6 6 M4 9a5 5 0 1 0 10 0A5 5 0 1 0 4 9",
     zoom: "M15 15l6 6 M3 10a7 7 0 1 0 14 0A7 7 0 1 0 3 10 M7 10h6",
@@ -449,13 +450,14 @@ window.startKimodoDirector = async function (deps, pack) {
     return routeSnapshots.get(p);
   }
   function state() {
-    if (mode === "take")
+    if (mode === "take") {
+      const candidates=comparison.candidates();
       return {
         mode,
         take: take ? { id: nativeMotion ? take.id : finish.media() } : null,
         native: nativeMotion,
         nativeView: wantsNative && !finish.draft(),
-        lineup: comparison.actors(), groupSize:comparison.groupSize(), fitReady:comparison.allVisibleReady(),
+        candidates, lineup: candidates.filter(c=>c.shown && c.loaded), groupSize:comparison.groupSize(), fitReady:comparison.allVisibleReady(),
         selected: take?.id,
         cameraGroup: take?.batch || take?.recipe?.base || take?.id,
         baseSample: take?.recipe?.base ?? take?.id,
@@ -467,6 +469,7 @@ window.startKimodoDirector = async function (deps, pack) {
         f: takeFrame,
         guides: db.guides,
       };
+    }
     return {
       mode,
       plan: activePlan(),
@@ -2303,19 +2306,13 @@ window.startKimodoDirector = async function (deps, pack) {
       format.disabled = versions.length < 2;
       format.hidden=Boolean(nativeMotion);
       bar.append(format);
-      if (reviewPlan()) {
-        const targets=button("编排目标",()=>{showGoals=!showGoals; render();},{title:"显示编排目标", pressed:showGoals});
-        targets.dataset.reviewGoals=""; bar.append(targets);
-      }
     }
     bar.querySelector(".motionVersion").value = variant;
-    bar.querySelector("[data-review-goals]")?.setAttribute("aria-pressed", String(showGoals));
   }
   const comparison = window.createKimodoComparison({
-    $, playback:()=>scene?.playback, render, say, sampleColor:deps.sampleColor,
+    playback:()=>scene?.playback, render, say,
     current:()=>({review:mode==="take",take,variant,native:wantsNative,draft:Boolean(finish.draft())}),
     choose:(c,peers,continuePlayback)=>openSample(c,true,takeFrame,variant,peers,true,continuePlayback),
-    clear:()=>{opening++;nativeLoad++;stop();take=null;nativeMotion=null;takeRange=null;showReference=false;},
   });
   function appendRecord(record) {
     if (!writeRecords([...db.records, record])) return false;
@@ -2849,13 +2846,16 @@ window.startKimodoDirector = async function (deps, pack) {
     for (const b of $("toolTabs").children) b.setAttribute("aria-pressed", tool === b.dataset.tool);
     $("takeTabs").hidden = mode !== "take";
     renderTakeChoices();
-    comparison.panel();
+    $("batchView").hidden = mode!=="take" || Boolean(finish.draft()) || comparison.groupSize()<2;
+    $("viewOptions").hidden = mode==="take" && !take;
     resultMessage();
     $("overlayBadge").hidden = mode !== "plan" || !overlay;
     if (overlay)
       $("overlayBadge").textContent = "参考 · " + overlay.name + " " + overlay.variant + "　×";
     $("overlayBadge").title = "移除只读叠加";
     $("takeGuides").hidden = mode !== "take" || !take;
+    $("goalToggle").hidden = mode !== "take" || !reviewPlan();
+    $("goalToggle").setAttribute("aria-pressed",String(showGoals));
     $("showBody").parentElement.hidden = $("showRoot").parentElement.hidden = wantsNative;
     $("roleSurface").hidden = mode==="take" && wantsNative;
     $("sequenceName").textContent =
@@ -2924,7 +2924,7 @@ window.startKimodoDirector = async function (deps, pack) {
     $("prev").disabled =
       $("next").disabled =
         mode === "take" && !take;
-    $("home").disabled=$("display").disabled=mode==="take" && !take && !comparison.hasGroup();
+    $("home").disabled=mode==="take" && !take && !comparison.hasGroup();
     rows();
     scene?.draw();
     context();
@@ -3006,7 +3006,6 @@ window.startKimodoDirector = async function (deps, pack) {
     } else showJob(run);
   }
   function showJob(job) {
-    if($("displayPanel").matches(":popover-open"))setDisplayMenu(false);
     stop();
     comparison.reset();
     nativeLoad++; nativeMotion=null;
@@ -3205,40 +3204,11 @@ window.startKimodoDirector = async function (deps, pack) {
     $("requestPanel").showModal();
   };
   $("closeRequest").onclick = $("doneSettings").onclick = () => $("requestPanel").close();
-  const displayMenu=$("displayPanel"), displayButton=$("display");
-  displayMenu.popover="manual";
-  function placeDisplayMenu() {
-    if(displayMenu.hidden)return;
-    const rect=displayButton.getBoundingClientRect();
-    const below=innerHeight-rect.bottom-8, above=rect.top-8;
-    const down=below>=displayMenu.scrollHeight || below>=above;
-    displayMenu.style.maxHeight=Math.max(48,down?below:above)+"px";
-    displayMenu.style.left=Math.max(4,Math.min(innerWidth-displayMenu.offsetWidth-4,rect.right-displayMenu.offsetWidth))+"px";
-    displayMenu.style.top=(down ? rect.bottom+3 : rect.top-displayMenu.offsetHeight-3)+"px";
-  }
-  function setDisplayMenu(open,focus=false) {
-    displayButton.setAttribute("aria-expanded",String(open));
-    if(open) {
-      displayMenu.hidden=false;
-      displayMenu.showPopover();
-      placeDisplayMenu();
-    } else {
-      if(displayMenu.matches(":popover-open"))displayMenu.hidePopover();
-      displayMenu.hidden=true;
-      if(focus)displayButton.focus({preventScroll:true});
-    }
-  }
-  displayButton.onclick=()=>setDisplayMenu(displayMenu.hidden);
-  document.querySelectorAll("[data-close]").forEach(b=>{
-    b.onclick=()=>{
-      if(b.dataset.close==="displayPanel")setDisplayMenu(false,true);
-      else $(b.dataset.close).hidden=true;
-    };
-  });
-  window.addEventListener("resize",placeDisplayMenu);
+  $("goalToggle").onclick=()=>{showGoals=!showGoals;render();};
+  $("soloCandidate").onclick=()=>comparison.solo();
+  $("allCandidates").onclick=()=>comparison.showAll();
   document.addEventListener("pointerdown",e=>{
     if(!keyMenu.contains(e.target))keyMenu.hidden=true;
-    if(!displayMenu.hidden && !displayMenu.contains(e.target) && !displayButton.contains(e.target))setDisplayMenu(false);
   });
   for (const [id, key] of [
     ["showGrid", "grid"],
@@ -3260,7 +3230,7 @@ window.startKimodoDirector = async function (deps, pack) {
     persist();
     scene?.invalidate();
   };
-  $("home").onclick = () => { scene?.home(); setDisplayMenu(false,true); };
+  $("home").onclick = () => scene?.home();
   const fullButton=$("fullscreen");
   fullButton.hidden=!document.fullscreenEnabled;
   fullButton.onclick=async()=>{
@@ -3422,7 +3392,6 @@ window.startKimodoDirector = async function (deps, pack) {
     const field = e.target.closest("input,select,textarea,[contenteditable]");
     if (e.key === "Escape") {
       e.preventDefault();
-      if (!displayMenu.hidden) {setDisplayMenu(false,true);return;}
       if (!keyMenu.hidden) {
         keyMenu.hidden = true;
         sheet.focus({ preventScroll: true });
@@ -3508,7 +3477,7 @@ window.startKimodoDirector = async function (deps, pack) {
       bend,
       cancel,
       axis: axisPick,
-      afterDraw, chooseCandidate: id=>comparison.select(id),
+      afterDraw, icon, chooseCandidate: id=>comparison.select(id), toggleCandidate:id=>comparison.toggle(id),
       manageCandidate: trigger=>{
         if(take) library.manage(take,db.records.find(r=>r.id===take.batch)||take,trigger);
       },
