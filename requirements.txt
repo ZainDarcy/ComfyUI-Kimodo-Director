@@ -1,0 +1,14 @@
+--extra-index-url https://gitlab.inria.fr/api/v4/projects/18692/packages/pypi/simple
+numpy
+scipy
+fbxsdkpy==2020.1.post2
+hydra-core>=1.3
+omegaconf>=2.3
+einops>=0.7
+peft>=0.18
+transformers>=4.57.1,<5.2
+bitsandbytes>=0.48
+accelerate>=1
+safetensors
+huggingface-hub
+tqdm

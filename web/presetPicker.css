@@ -1,0 +1,46 @@
+/* The same library opens next to a prompt or a selected sequence clip. */
+.motion-library {
+    width:min(800px,94vw); height:min(510px,85vh); max-width:94vw; max-height:88vh;
+    margin:auto; padding:0; border:1px solid #45535d; border-radius:14px;
+    color:#ebf0f2; background:#1a2229; box-shadow:0 18px 64px #070b11a8;
+    font:14px/1.5 Inter,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+}
+.motion-library[open] {display:flex; flex-direction:column; overflow:hidden}
+.motion-library::backdrop {background:#090e15a6}
+.motion-library header {display:flex; align-items:center; gap:20px; padding:18px 20px 14px; border-bottom:1px solid #38434b}
+.motion-library h3,.motion-library h4 {margin:0; color:#edf4f4}
+.motion-library h3 {font-size:19px; letter-spacing:.02em; white-space:nowrap}
+.motion-library header input[type=search] {margin-left:auto; width:min(48%,320px); background:#141b21; padding:7px 12px}
+.motion-library button.dismiss {font-size:23px; line-height:25px; padding:0 5px; color:#bbc7cc; background:transparent; border:0}
+.motion-library .catalog-body {display:grid; grid-template-columns:114px minmax(0,1fr); min-height:0; flex:1}
+.motion-library .categories {display:flex; align-items:stretch; flex-direction:column; flex-wrap:nowrap; gap:3px; padding:14px 9px; overflow:auto; border-right:1px solid #354149; background:#161e24}
+.motion-library .categories button {text-align:left; padding:8px 14px; border:0; border-radius:5px; background:transparent; font-size:14px; white-space:nowrap}
+.motion-library .categories button[aria-pressed=true] {background:#2a413b; color:#bfefda; font-weight:650}
+.motion-library .catalog-results {display:flex; flex-direction:column; min-height:0; min-width:0; padding:15px 19px 0}
+.catalog-heading {display:flex; align-items:baseline; gap:10px}
+.catalog-heading h4 {font-size:16px}
+.catalog-heading output {font-size:12px; color:#a4b4ba}
+.motion-library .preset-subgroups {display:flex; flex-wrap:wrap; gap:3px 12px; margin:8px 0; padding-bottom:8px; border-bottom:1px solid #334149}
+.motion-library .preset-subgroups button {padding:2px 0; border:0; background:transparent; font-size:12px; color:#acbac0}
+.motion-library .preset-subgroups button[aria-pressed=true] {color:#b0eed4; text-decoration:underline; text-underline-offset:4px}
+.motion-library .action-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:max-content; align-content:start; gap:0 18px; overflow:auto; scrollbar-width:thin; scrollbar-color:#485b63 transparent; overscroll-behavior:contain; padding:0 5px 13px 0; margin-top:4px; min-height:0}
+.motion-library .action-grid button {text-align:left; padding:9px 9px; min-width:0; border:0; border-bottom:1px solid #2b373f; border-radius:0; background:transparent; color:#e1e9eb}
+.motion-library .action-grid button:hover,.motion-library .action-grid button:focus-visible {background:#283b3b; color:#c6f5de}
+.motion-library .action-grid p {grid-column:1/-1; color:#b3bec6}
+.motion-library footer {display:flex; align-items:center; gap:16px; flex-wrap:wrap; padding:10px 19px; border-top:1px solid #39464e; background:#1e2930}
+.motion-library footer span {font-size:12px; color:#b6c3c9}
+.motion-library .insert-mode {display:flex; gap:4px}
+.motion-library .insert-mode button {font-size:12px; padding:5px 9px; background:transparent; border-color:transparent}
+.motion-library .insert-mode button[aria-pressed=true] {border-color:#52776c; background:#29443b}
+.preset-tools {display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px}
+.preset-tools .catalog-launch {padding:6px 12px; color:#c5efde; background:#263e37; border-color:#406358}
+@media(max-width:540px) {
+    .motion-library {height:80vh}
+    .motion-library header {gap:8px; padding:12px}
+    .motion-library .catalog-body {grid-template-columns:70px minmax(0,1fr)}
+    .motion-library .categories {padding:8px 4px}
+    .motion-library .categories button {padding:8px 10px}
+    .motion-library .catalog-results {padding:10px 9px 0}
+    .motion-library .action-grid {grid-template-columns:1fr}
+    .motion-library footer {gap:5px; padding:8px 10px}
+}

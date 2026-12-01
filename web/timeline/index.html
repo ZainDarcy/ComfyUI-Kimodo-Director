@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kimodo 时间线导演台</title><link rel="stylesheet" href="../presetPicker.css"><link rel="stylesheet" href="desk.css"></head>
+<body><div id="app">
+<header class="topbar">
+  <div class="brand"><span class="brandGlyph" aria-hidden="true"><i></i><i></i><i></i></span><span>Kimodo</span><h1>动画导演台</h1></div>
+  <nav class="modeSwitch" aria-label="导演台导航"><button id="planMode" aria-pressed="true"><i data-icon="layers"></i>编排</button><button id="takeMode"><i data-icon="film"></i>动作库</button></nav>
+  <div class="topActions" id="workActions"><button id="newPlan" class="iconBtn" title="新建编排" aria-label="新建编排"><i data-icon="file"></i><span>新建</span></button><button id="store"><i data-icon="bookmark"></i><span>保存编排</span></button><button id="export" class="primary" hidden>导出 FBX</button><button id="generationSettings" title="生成设置" aria-label="生成设置"><i data-icon="sliders"></i><span>生成设置</span></button><button id="generate" class="primary"><i data-icon="spark"></i><span>生成动作</span></button></div>
+</header>
+<dialog id="requestPanel" aria-labelledby="requestTitle"><div class="sectionTitle"><strong id="requestTitle">生成设置</strong><button id="closeRequest" aria-label="关闭生成设置" title="关闭生成设置">×</button></div>
+  <section id="settingsPanel" class="requestSettings" aria-label="动作生成设置">
+
+    <label>动作模型<select id="model" aria-label="动作模型" aria-describedby="modelProblem"></select></label>
+    <p id="modelProblem" role="status" hidden></p>
+    <label>候选数量<span class="numberUnit"><input id="takeCount" aria-label="候选数量" title="一次生成的动作个数（num_samples）" type="number" min="1" max="16" step="1"> 个</span></label>
+    <div class="seedSetting">
+      <label for="seed">种子</label>
+      <input id="seed" title="本次生成使用的随机种子（seed）" type="number" inputmode="numeric" min="0" max="4294967295" step="1" required>
+      <label class="seedFixed" title="勾选后下次继续使用这个种子"><input id="fixedSeed" type="checkbox">固定</label>
+    </div>
+    <details><summary>高级设置</summary>
+      <label>采样步数<input id="steps" title="生成时的采样步数（diffusion_steps）" type="number" min="10" max="500"></label><label>文本引导强度<input id="guidance" title="动作描述对生成的影响（text_cfg）" type="number" min="0" max="10" step="0.1"></label>
+      <label id="constraintRow" hidden>空间引导强度<input id="constraintGuidance" title="路线、姿势等空间条件对生成的影响（constraint_cfg）" type="number" min="0" max="10" step="0.1"></label>
+      <label id="transitionRow" hidden>片段过渡帧数<input id="transition" title="相邻动作片段之间的过渡帧数" type="number" min="1" max="45"></label></details>
+  </section>
+  <div class="requestFoot"><small id="settingsNote"></small><button id="doneSettings" class="primary">完成</button></div></dialog>
+<dialog id="phraseEditor" class="desk" aria-label="组合动作描述">
+  <div class="sectionTitle"><strong>组合动作描述</strong><button id="cancelPhrase" aria-label="取消">×</button></div>
+  <textarea id="phraseDraft" aria-label="当前片段文字" rows="3"></textarea>
+  <div id="phraseTools"></div><div class="requestFoot"><button id="applyPhrase" class="primary">写入当前片段</button></div>
+</dialog>
+<dialog id="timingEditor" aria-label="行进曲线"></dialog>
+<main id="workPage">
+  <div id="workArea" class="workArea">
+    <aside id="motionShelf" aria-label="动作库记录" hidden>
+      <div class="shelfTabs" role="group" aria-label="查找动作"><button data-filter="all">全部记录</button><button data-filter="favorites">已收藏</button></div>
+      <input id="searchAssets" type="search" aria-label="搜索动作库" placeholder="搜索名称或动作描述">
+      <div class="shelfFilters"><select id="libraryCharacter" aria-label="动作库角色"></select><select id="projectFilter" aria-label="按项目查找"></select></div>
+      <div id="assetList" class="shelfList" aria-label="记录列表"></div>
+      <div id="recordUndo" hidden></div>
+    </aside>
+    <section class="viewportPanel">
+      <div class="viewBar">
+        <div id="toolTabs" class="tools" aria-label="编排工具"><button data-tool="select" title="选择"><i data-icon="cursor"></i><span>选择</span></button><button data-tool="route"><i data-icon="route"></i>路线</button><button data-tool="heading"><i data-icon="heading"></i>朝向</button><button data-tool="pose"><i data-icon="rig"></i>关键姿势</button></div>
+        <button id="libraryMode" aria-controls="motionShelf" title="展开或收起记录列表" hidden><i data-icon="library"></i>记录</button>
+        <div id="compactRole"></div>
+        <div id="takeTabs" class="tools" hidden></div>
+        <div class="viewActions"><button id="display" title="显示选项"><i data-icon="eye"></i><span>显示</span></button><button id="fullscreen" aria-label="全屏" title="全屏"><i data-icon="frame"></i></button></div>
+        <section id="displayPanel" class="popover" hidden aria-label="视窗显示">
+          <div class="sectionTitle"><strong>视窗显示</strong><button data-close="displayPanel" aria-label="关闭显示选项">×</button></div>
+          <fieldset id="candidateVisibility" hidden><legend>显示哪些动作</legend><div id="candidateChecks"></div><div class="visibilityActions"><button id="soloCandidate">只看选中</button><button id="allCandidates">全部显示</button></div></fieldset>
+          <fieldset class="sceneOptions"><legend>场景</legend><label><input id="showGrid" type="checkbox">地面网格</label><label><input id="showOrigin" type="checkbox">初始正前方</label></fieldset>
+          <fieldset id="roleSurface"><legend>角色回放</legend><label>外观<select id="skin"><option value="mesh">模型</option><option value="both">模型与骨架</option><option value="bones">骨架</option></select></label></fieldset>
+          <fieldset id="takeGuides"><legend>选中动作的辅助线</legend><label><input id="showBody" type="checkbox">身体朝向</label><label><input id="showRoot" type="checkbox">根骨方向</label><label><input id="showPath" type="checkbox">根骨轨迹</label></fieldset>
+          <button id="home" title="让动作或编排完整入镜">重新取景</button>
+        </section>
+      </div>
+      <div id="resultTools" class="resultTools" hidden></div><div id="resultStage" class="stageLayout"><section id="view" aria-label="三维角色视窗" tabindex="-1"><div id="orbit"></div><svg id="marks" aria-hidden="true"></svg><div id="targets"></div><div id="candidateLabels"></div>
+        <div class="contextBar" id="contextBar"></div><div id="transformTools" class="transformDock" role="toolbar" aria-label="视窗变换工具" hidden></div>
+        <div id="resultMessage" class="resultMessage" hidden aria-live="polite"></div><div class="viewportTitle"><small id="viewMode">编排视窗</small><select id="character" aria-label="目标角色" title="选择或导入角色"></select><select id="reviewCharacter" aria-label="回放角色" title="换角色播放同一动作" hidden></select><strong id="actorName">当前角色</strong></div><button id="overlayBadge" hidden></button>
+        <output id="goalReadout" hidden></output><div id="viewState" class="viewState">正在载入角色…</div><div id="notice" class="notice" hidden></div>
+      </section></div>
+    </section>
+  </div>
+  <section class="timeline" aria-label="时间线">
+    <div id="placeAsset" class="placeAsset" hidden></div>
+    <div class="timeBar"><div class="playbackControls"><div class="timelineTitle"><i data-icon="sequence"></i><strong id="sequenceName">时间线</strong></div>
+      <div class="transport"><button id="prev" class="iconBtn" aria-label="上一关键帧" title="上一关键帧"><i data-icon="prev"></i></button><button id="play" class="play" title="播放 / 暂停（空格）"><i data-icon="play"></i></button><button id="next" class="iconBtn" aria-label="下一关键帧" title="下一关键帧"><i data-icon="next"></i></button></div>
+      <label class="framePosition"><span>当前帧</span><span class="positionNumbers"><input type="number" id="frame" aria-label="当前帧" min="1" value="1"><span>/</span><b id="lastFrame" title="总帧数">60</b></span></label></div>
+      <div id="timeContext" class="timeContext" role="group" aria-label="当前选区编辑"></div>
+      <div class="durationGroup">
+        <div class="durationCaption"><label for="duration" id="durationLabel">总时长</label><span id="timelineRate">30 fps</span></div>
+        <label class="durationControl" id="durationControl"><input type="number" id="duration" aria-label="编排总时长（秒）" min="0.5" max="30" step="any" value="2"><span>秒</span><i data-icon="pencil"></i></label>
+        <output id="clipDuration" hidden title="回放显示成片长度。切回编排可以修改草稿时长。"></output>
+      </div>
+      <div class="timelineRight"><button id="deleteKey" class="danger" disabled aria-label="删除选中的关键帧"><i data-icon="trash"></i><span>删除</span></button><button id="undo" class="iconBtn" title="撤销 Ctrl+Z" aria-label="撤销"><i data-icon="undo"></i></button><button id="redo" class="iconBtn" title="重做 Ctrl+Shift+Z" aria-label="重做"><i data-icon="redo"></i></button>
+      <span class="divider"></span><i data-icon="zoom"></i><input type="range" id="zoom" min="1" max="6" step=".25" value="1" aria-label="时间线缩放"><button id="fit" title="显示完整时间线">看全段</button></div>
+    </div>
+    <div id="seqScroll"><div id="sheet"><div id="rows"></div><div id="needleLayer" aria-hidden="true"><div id="needle"><b></b></div><span id="playheadFrame"></span></div></div></div>
+  </section>
+</main>
+<aside id="durationNotice" class="durationNotice" hidden>
+  <strong id="durationReason" role="alert"></strong><p id="durationAdvice"></p>
+  <div><button id="locateDurationKey" hidden></button><button id="cancelDuration">保留原时长</button></div>
+</aside>
+<footer><span class="onlineDot"></span><span id="status" role="status">草稿随工作流保存</span><span id="footerMode">编排</span></footer>
+</div>
+<script src="plan.mjs"></script>
+<script src="pose.mjs"></script>
+<script src="playback.mjs"></script>
+<script src="viewport.mjs"></script>
+<script src="records.mjs"></script>
+<script src="library.mjs"></script>
+<script src="finish.mjs"></script>
+<script src="comparison.mjs"></script>
+<script src="curve-editor.mjs"></script>
+<script src="desk.mjs"></script>
+<script type="module" src="host.mjs"></script>
+</body></html>
