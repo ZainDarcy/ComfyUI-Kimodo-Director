@@ -1,4 +1,6 @@
 * text=auto
+# Keep Windows batch line endings in source ZIP downloads.
+*.cmd -text whitespace=cr-at-eol
 *.p binary
 *.npy binary
 # The upstream renderer embeds shader source strings with their original whitespace.

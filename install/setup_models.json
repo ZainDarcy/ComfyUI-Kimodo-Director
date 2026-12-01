@@ -1,0 +1,68 @@
+{
+  "nvidia/Kimodo-SOMA-RP-v1": {
+    "revision": "defbe1f34f5fd031eb0ccfe19f3f92a9880c287b",
+    "files": {
+      "config.yaml": {
+        "size": 675,
+        "digest": "08640b90e334a49d537e22b762f8f60b27d45fe7"
+      },
+      "model.safetensors": {
+        "size": 1133185036,
+        "digest": "8adcdaa459bc58b6942b7c49d39a84dbb95d89f367f3f23bdc681b1e83ccad67"
+      },
+      "stats/motion/body/mean.npy": {
+        "size": 3040,
+        "digest": "d42f35f8bb7ef52fdec66ae29c5cf590bd038f4f1aabd2d560d1d0f78663ed6f"
+      },
+      "stats/motion/body/std.npy": {
+        "size": 3040,
+        "digest": "965bbad497726ef4e6c46b519827e2cbcb29f974214b25718d20a725b82279ed"
+      },
+      "stats/motion/global_root/mean.npy": {
+        "size": 168,
+        "digest": "6c110980f9a0386e57a8c186f8eac7f55dc05bade92f44c4b391450ada598da1"
+      },
+      "stats/motion/global_root/std.npy": {
+        "size": 168,
+        "digest": "fb15aeed7143f5f0754611f0acf5fa5f55d1f6492a49c23e490fc62f7bf11fb0"
+      },
+      "stats/motion/local_root/mean.npy": {
+        "size": 160,
+        "digest": "4c36e8e33d6d51e6c8206ac796a52b7b3a4da7f0dc49ebdbb4f130178e3e9d31"
+      },
+      "stats/motion/local_root/std.npy": {
+        "size": 160,
+        "digest": "5f57b41f51ced7832cffa81702f6e04d8694e16475c184baec6c8be0e98c8dba"
+      }
+    }
+  },
+  "Aero-Ex/KIMODO-Meta3_llm2vec_NF4": {
+    "revision": "207f0c64a7325f6045d15c68c5ea9e961c18fafd",
+    "files": {
+      "chat_template.jinja": {
+        "size": 389,
+        "digest": "39bd0c9f7fe30aea14eda194fee17703da4a4dbf"
+      },
+      "config.json": {
+        "size": 1271,
+        "digest": "4e244ba5e4124d73dd11450377150877378d098e"
+      },
+      "llm2vec_config.json": {
+        "size": 110,
+        "digest": "8945ddeb9f30d8c77202d428d6bd3e18fa0b326e"
+      },
+      "model.safetensors": {
+        "size": 4652064413,
+        "digest": "3947648c1491a6c288ea95a94dff8f72babe965581a5bbbc1f68c6691bdfe222"
+      },
+      "tokenizer.json": {
+        "size": 17209961,
+        "digest": "3c5cf44023714fb39b05e71e425f8d7b92805ff73f7988b083b8c87f0bf87393"
+      },
+      "tokenizer_config.json": {
+        "size": 349,
+        "digest": "d20127eae2a3babc692841af73b92034fe9ad8f9"
+      }
+    }
+  }
+}

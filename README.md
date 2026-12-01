@@ -6,6 +6,27 @@
 
 ![Kimodo 导演台的编排页。上方视窗显示角色和路线，下方时间线显示动作描述和路点](docs/images/director-overview.webp)
 
+## 安装
+
+适用于已经能运行 ComfyUI 的 Windows 电脑。已验证环境为 Windows x64、NVIDIA 显卡和 ComfyUI 自带的 Python 3.12。
+
+1. **下载并解压。** [下载导演台 ZIP](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/archive/refs/heads/main.zip)，也可以点本页绿色 **Code → Download ZIP**。解压后，把里面的整个 `ComfyUI-Kimodo-Director-main` 文件夹放进你平时启动的那套 ComfyUI 的 `custom_nodes`。官方便携版通常是 `ComfyUI_windows_portable\ComfyUI\custom_nodes\`，绘世整合包里打开含有 `main.py` 的 `ComfyUI` 文件夹即可找到。
+2. **双击 `一键补全依赖.cmd`。** 它就在刚放好的导演台文件夹里，旁边能看到 `__init__.py` 和 `install`。窗口会显示选用的 Python、模型目录和需要补全的文件。首次从零下载模型约 **5.8 GB**；已有同版模型会校验复用，缺的配置和整套 `stats` 会自动补齐。如果旧模型单独存在别的盘，可以把装有模型的文件夹拖到这个脚本上。下载中断后可再次双击。
+3. **看到「依赖已就绪」后，打开导演台。** 用原来的启动器启动或重启 ComfyUI，刷新浏览器。双击画布空白处，搜索 **Kimodo 导演台**。在 **生成设置 → 动作模型** 里应能看到 `Kimodo-SOMA-RP-v1`。
+
+解压后的目录应当是这样：
+
+```text
+ComfyUI/
+└── custom_nodes/
+    └── ComfyUI-Kimodo-Director-main/
+        ├── 一键补全依赖.cmd
+        ├── __init__.py
+        └── install/
+```
+
+已用 Git 安装的用户可在原节点目录执行 `git pull` 后双击同一个脚本。若改用 ZIP 更新，请先把旧节点目录移出 `custom_nodes`，以免加载两份导演台。模型目录可以继续使用。[手动安装与共享模型路径](#手动安装与共享模型路径)
+
 ## 生成第一条动作
 
 试着让角色**往前走两步，同时用右手挥手**。第一次只写一句话就能生成，路线和姿势可以等看过结果再加。
@@ -52,30 +73,24 @@
 
 </details>
 
-## 安装
+## 手动安装与共享模型路径
 
-已验证环境为 **Windows x64、Python 3.12、NVIDIA 显卡**。浏览器需要支持 WebGL 2。开始前准备好节点、两份模型和自己的角色 FBX。
+常规 Windows 安装使用上方的双击入口。需要按启动器配置指定目录，或自己安装依赖时，可展开下面的说明。
 
-**1. 安装节点。** 在 ComfyUI 的 `custom_nodes` 文件夹打开终端，运行下面的命令。
+<details>
+<summary><strong>自定义路径与手动安装</strong></summary>
 
-```sh
-git clone https://github.com/ZainDarcy/ComfyUI-Kimodo-Director.git
-```
-
-**2. 安装 Python 依赖。** 已激活 ComfyUI 虚拟环境时，进入刚下载的 `ComfyUI-Kimodo-Director` 目录，运行 `python -m pip install -r requirements.txt`。使用绘世时，请选该整合包的 `python/python.exe`。使用 Windows 官方便携版时，在包含 `python_embeded` 的目录运行下面的命令。
-
-```powershell
-.\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\ComfyUI-Kimodo-Director\requirements.txt
-```
-
-**3. 下载模型。** 分别下载下面两个**完整目录**，保留文件名和子目录结构。路径从 ComfyUI 的 `models` 文件夹算起。
+- 如果脚本弹出 Python 选择窗口，选择平时启动这套 ComfyUI 的 `python.exe`。绘世通常位于 `python\python.exe`，官方便携版通常位于 `python_embeded\python.exe`。
+- 如果启动器另行指定模型根目录，在节点文件夹的 PowerShell 运行 `.\一键补全依赖.cmd --models-dir "模型目录"`。工具会自动读取 ComfyUI 根目录的 `extra_model_paths.yaml`。其他共享模型配置可用 `--extra-model-paths-config "配置文件"` 指定。只检查安装状态可使用 `.\一键补全依赖.cmd --check`。
+- 手动安装 Python 依赖时，先激活这套 ComfyUI 的 Python 环境，在节点文件夹运行 `python -m pip install -r requirements.txt`。
+- 手动下载时保留下表中的原始文件名和子目录。路径以当前 ComfyUI 的 `models` 文件夹为起点。双击安装默认使用国内模型镜像。
 
 | 下载 | 存放位置 |
 | --- | --- |
 | [Kimodo 动作模型 · SOMA-RP v1](https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1) | `Kimodo/Kimodo-SOMA-RP-v1/`，包含 `config.yaml`、`model.safetensors` 和 `stats/` |
 | [配套文本编码器 · NF4](https://huggingface.co/Aero-Ex/KIMODO-Meta3_llm2vec_NF4) | `text_encoders/Aero-Ex/KIMODO-Meta3_llm2vec_NF4/` |
 
-**4. 重启 ComfyUI，刷新浏览器。** 打开[空白工作流](example_workflows/Kimodo%20导演台.json)，或在画布里搜索 **Kimodo 导演台**，即可[生成第一条动作](#生成第一条动作)。
+</details>
 
 <details>
 <summary><strong>角色要求、贴图与旧版升级</strong></summary>
