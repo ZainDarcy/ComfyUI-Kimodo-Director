@@ -14,20 +14,20 @@ from aiohttp import web
 
 from .director_runtime import installed_models, model_frame_rate
 from .rig_paths import installed_roles, role_file
-from .timeline_director import integer, role_bind, run_folder
+from .director_node import integer, role_bind, run_folder
 
 
 routes = web.RouteTableDef()
 
 
-@routes.get("/kimodo-timeline/config")
+@routes.get("/kimodo-director/config")
 async def config(request):
     models = installed_models()
     rates = {name: model_frame_rate(path) for name, path in models.items()}
     return web.json_response({"models": list(models), "roles": installed_roles(), "frameRates": rates})
 
 
-@routes.get("/kimodo-timeline/character/{kind:bind|mesh}")
+@routes.get("/kimodo-director/character/{kind:bind|mesh}")
 async def character(request):
     try:
         target = request.query.get("target")
@@ -38,7 +38,7 @@ async def character(request):
         return web.json_response({"error": str(error)}, status=400)
 
 
-@routes.post("/kimodo-timeline/character/pose")
+@routes.post("/kimodo-director/character/pose")
 async def transfer_character_pose(request):
     from .timeline_conditions import transfer_pose
     try:
@@ -52,11 +52,11 @@ async def transfer_character_pose(request):
         return web.json_response({"error": str(error)}, status=400)
 
 
-@routes.post("/kimodo-timeline/character")
+@routes.post("/kimodo-director/character")
 async def import_character(request):
     if not request.query.get("name", "").lower().endswith(".fbx"):
         return web.json_response({"error": "请选择 FBX 角色文件。"}, status=400)
-    root = Path(folder_paths.get_input_directory())/"kimodo-timeline"/"characters"
+    root = Path(folder_paths.get_input_directory())/"kimodo-director"/"characters"
     root.mkdir(parents=True, exist_ok=True)
     try:
         with tempfile.TemporaryDirectory(dir=root, prefix=".upload-") as work:
@@ -69,13 +69,13 @@ async def import_character(request):
                     digest.update(chunk)
                     file.write(chunk)
             name = digest.hexdigest()
-            from .timeline_director import read_bind
+            from .director_node import read_bind
             await asyncio.to_thread(read_bind, path, path.stat().st_size, path.stat().st_mtime_ns)
             target = root/name/"character.fbx"
             target.parent.mkdir(exist_ok=True)
             if not target.exists():
                 os.replace(path, target)
-        return web.json_response({"name": Path(request.query["name"]).stem, "value": "input/kimodo-timeline/characters/"+name+"/character.fbx"})
+        return web.json_response({"name": Path(request.query["name"]).stem, "value": "input/kimodo-director/characters/"+name+"/character.fbx"})
     except (OSError, ValueError) as error:
         return web.json_response({"error": str(error)}, status=400)
 
@@ -87,7 +87,7 @@ def stored_run(request):
     return root, json.loads((root/"timeline.json").read_text("utf8"))
 
 
-@routes.get("/kimodo-timeline/run/{scope}/{job}")
+@routes.get("/kimodo-director/run/{scope}/{job}")
 async def receipt(request):
     try:
         return web.json_response(stored_run(request)[1])
@@ -98,7 +98,7 @@ async def receipt(request):
 def character_take(root, info, number, target):
     from .native_motion import load_motion
     from .skeleton_adapter import for_export
-    from .ue5_export import bake_character
+    from .character_export import bake_character
 
     take = next((row for row in info["takes"] if row["number"] == number), None)
     if take is None:
@@ -132,7 +132,7 @@ def character_take(root, info, number, target):
     return destination, json.loads((destination / "clips.json").read_text("utf8"))
 
 
-@routes.get("/kimodo-timeline/run/{scope}/{job}/{number:\\d+}/poses")
+@routes.get("/kimodo-director/run/{scope}/{job}/{number:\\d+}/poses")
 async def poses(request):
     try:
         root, info = stored_run(request)
@@ -160,7 +160,7 @@ def native_preview(directory, target):
     return result
 
 
-@routes.get("/kimodo-timeline/run/{scope}/{job}/{number:\\d+}/native")
+@routes.get("/kimodo-director/run/{scope}/{job}/{number:\\d+}/native")
 async def native(request):
     root, info = stored_run(request)
     number = int(request.match_info["number"])
@@ -176,7 +176,7 @@ def export_take(root, info, number, mode, changes, character, character_name):
         raise ValueError("请选择要导出的动作和播放版本。")
     directory, clips = character_take(root, info, number, character)
     source = directory / "fbx" / ("motion_"+mode+".fbx")
-    parent = Path(folder_paths.get_output_directory())/"时间线导演台"/info["id"]
+    parent = Path(folder_paths.get_output_directory())/"Kimodo 导演台"/info["id"]
     role_name = next((role["name"] for role in installed_roles() if role["value"]==character), None)
     if role_name is None:
         label = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", str(character_name or "导入角色")[:48]).strip(" .")
@@ -202,7 +202,7 @@ def export_take(root, info, number, mode, changes, character, character_name):
     return {"filename": target.name, "subfolder": parent.relative_to(folder_paths.get_output_directory()).as_posix()}
 
 
-@routes.post("/kimodo-timeline/run/{scope}/{job}/export")
+@routes.post("/kimodo-director/run/{scope}/{job}/export")
 async def export(request):
     try:
         root, info = stored_run(request)

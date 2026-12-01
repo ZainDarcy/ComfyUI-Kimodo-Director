@@ -5,8 +5,8 @@ import {uuid} from "../uuid.mjs";
 import {attachPresetPicker} from "../presetPicker.mjs";
 import {bindFlyout} from "../flyout.mjs";
 
-window.kimodoTimelineId = uuid;
-window.startTimelineHost = async function(bridge) {
+window.kimodoDirectorId = uuid;
+window.startDirectorHost = async function(bridge) {
     const state = bridge.state();
     const $ = id => document.getElementById(id);
     let editorEvents;
@@ -25,7 +25,7 @@ window.startTimelineHost = async function(bridge) {
         return response.json();
     }
     try {
-        const config = await json("/kimodo-timeline/config");
+        const config = await json("/kimodo-director/config");
         const roles = [...config.roles,...state.characters];
         state.target ??= roles[0]?.value;
         state.model ??= config.models[0];
@@ -88,7 +88,7 @@ window.startTimelineHost = async function(bridge) {
             const f = file.files[0];
             if (!f) return;
             try {
-                const role = await json("/kimodo-timeline/character?"+new URLSearchParams({name:f.name}),{method:"POST",body:f});
+                const role = await json("/kimodo-director/character?"+new URLSearchParams({name:f.name}),{method:"POST",body:f});
                 if (!state.characters.some(r=>r.value===role.value)) state.characters.push(role);
                 if (importingForReview) {
                     bridge.changed();
@@ -108,16 +108,16 @@ window.startTimelineHost = async function(bridge) {
             throw Error("请在视窗的角色菜单导入 FBX。");
         }
         const roleQuery = "?"+new URLSearchParams({target:displayRole});
-        const [rig, meshResponse] = await Promise.all([json("/kimodo-timeline/character/bind"+roleQuery),bridge.fetch("/kimodo-timeline/character/mesh"+roleQuery)]);
+        const [rig, meshResponse] = await Promise.all([json("/kimodo-director/character/bind"+roleQuery),bridge.fetch("/kimodo-director/character/mesh"+roleQuery)]);
         if (!meshResponse.ok) throw Error("角色网格读取失败。");
         const mesh = await meshResponse.arrayBuffer();
         rig.displayName = roles.find(item=>item.value===displayRole)?.name || "当前角色";
         const labels = {...window.KimodoPlan.parts,spine_01:"下脊柱",spine_02:"腰椎",spine_03:"中脊柱",spine_04:"上脊柱",
             neck_01:"颈",neck_02:"上颈",clavicle_l:"左锁骨",clavicle_r:"右锁骨",ball_l:"左前掌",ball_r:"右前掌"};
         rig.poseControls=rig.bones.flatMap((bone,index)=>labels[bone] && rig.soma_map[bone] ? [{index,label:labels[bone]}] : []);
-        const originalRig=displayRole===role ? rig : await json("/kimodo-timeline/character/bind?"+new URLSearchParams({target:role}));
+        const originalRig=displayRole===role ? rig : await json("/kimodo-director/character/bind?"+new URLSearchParams({target:role}));
         const authorRig=state.target===displayRole ? rig : state.target===role ? originalRig :
-            await json("/kimodo-timeline/character/bind?"+new URLSearchParams({target:state.target}));
+            await json("/kimodo-director/character/bind?"+new URLSearchParams({target:state.target}));
         let authorPose;
         function editBasis(r,bone) {
             const i=r.bones.indexOf(bone);
@@ -140,7 +140,7 @@ window.startTimelineHost = async function(bridge) {
         }
         const doc = () => state.documents[role] ??= {};
         const takes = JSON.parse(JSON.stringify(doc().media || []));
-        const url = m => "/kimodo-timeline/run/"+state.workspace+"/"+m.job;
+        const url = m => "/kimodo-director/run/"+state.workspace+"/"+m.job;
         function register(info, document) {
             const media = info.target===role ? takes : [...(document.media || [])];
             const batch = info.takes.map(item => ({id:info.id+"/"+item.number,job:info.id,number:item.number,clips:item.clips}));
@@ -165,7 +165,7 @@ window.startTimelineHost = async function(bridge) {
                 const response=await bridge.fetch(path,{method:"HEAD"});
                 if(!response.ok)throw Error("此角色未能读取该动作，请检查角色骨架。");
                 if(current.bones?.length){
-                    const bind=await json("/kimodo-timeline/character/bind?"+new URLSearchParams({target}));
+                    const bind=await json("/kimodo-director/character/bind?"+new URLSearchParams({target}));
                     const missing=current.bones.find(b=>!bind.bones.includes(b));
                     if(missing)throw Error("所选角色缺少修改关节 · "+missing);
                 }
@@ -187,7 +187,7 @@ window.startTimelineHost = async function(bridge) {
             targetPlan(){return state.documents[state.target]?.plan || window.KimodoPlan.blank();},
             async transferPose(source,lane,values) {
                 if (source === state.target) return values;
-                return json("/kimodo-timeline/character/pose",{method:"POST",headers:{"Content-Type":"application/json"},
+                return json("/kimodo-director/character/pose",{method:"POST",headers:{"Content-Type":"application/json"},
                     body:JSON.stringify({source,target:state.target,lane,values})});
             },
             saveTargetPose(entry){
@@ -304,7 +304,7 @@ window.startTimelineHost = async function(bridge) {
                     url:bridge.url("/view?"+new URLSearchParams({type:"output",...result}))};
             },
         };
-        await window.startKimodoTimeline({...three,Stage,parseRig,createGizmo,projectHandleAxes,bindFlyout,workflow,generation},{rig,mesh,takes});
+        await window.startKimodoDirector({...three,Stage,parseRig,createGizmo,projectHandleAxes,bindFlyout,workflow,generation},{rig,mesh,takes});
         async function resume() {
             const jobs = Object.values(state.documents).flatMap(d=>d.jobs || []).filter(j=>j.submitted && !j.error);
             if (!jobs.length) return;
@@ -312,14 +312,14 @@ window.startTimelineHost = async function(bridge) {
             const active = new Set();
             for (const entry of [...queue.queue_running,...queue.queue_pending]) {
                 for (const n of Object.values(entry[2])) {
-                    if (n.class_type === "KimodoTimelineDirector" && n.inputs.arrangement) {
+                    if (n.class_type === "KimodoDirector" && n.inputs.arrangement) {
                         try { active.add(JSON.parse(n.inputs.arrangement).id); } catch {}
                     }
                 }
             }
             let later = false;
             for (const job of jobs) {
-                const result = await bridge.fetch("/kimodo-timeline/run/"+state.workspace+"/"+job.id);
+                const result = await bridge.fetch("/kimodo-director/run/"+state.workspace+"/"+job.id);
                 if (result.ok) events.received(await result.json(), job.plan);
                 else if (active.has(job.id)) later = true;
                 else if (result.status === 404) events.failed(job.id, "ComfyUI 队列中已找不到这次生成，可以重新生成。");

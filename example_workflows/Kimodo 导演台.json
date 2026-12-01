@@ -4,7 +4,7 @@
   "nodes": [
     {
       "id": 1,
-      "type": "KimodoTimelineDirector",
+      "type": "KimodoDirector",
       "pos": [64, 80],
       "size": [1320, 860],
       "flags": {},
@@ -12,7 +12,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "properties": {"Node name for S&R": "KimodoTimelineDirector"},
+      "properties": {"Node name for S&R": "KimodoDirector"},
       "widgets_values": [""]
     }
   ],

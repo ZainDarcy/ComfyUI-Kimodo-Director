@@ -8,7 +8,7 @@ from pathlib import Path
 import fbx
 import numpy as np
 
-import ue5_fbx as sdk
+import character_fbx as sdk
 
 
 def read(work, source):

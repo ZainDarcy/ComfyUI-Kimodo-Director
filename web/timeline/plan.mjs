@@ -1,7 +1,7 @@
 /* 纯前端编排。场景用米，XYZ 分别为前、右、上，帧从 1 开始。 */
 window.KimodoPlan = (() => {
   const fps = 30;
-  const id = () => window.kimodoTimelineId();
+  const id = () => window.kimodoDirectorId();
   const copy = (value) => structuredClone(value);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const mix = (a, b, t) => a + (b - a) * t;

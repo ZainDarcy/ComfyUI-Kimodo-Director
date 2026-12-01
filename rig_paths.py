@@ -19,7 +19,7 @@ def installed_roles():
 def role_file(ref):
     if isinstance(ref,str) and ref in ROLE_FILES:
         path = PRESETS / ROLE_FILES[ref][1]
-    elif isinstance(ref,str) and re.fullmatch(r"input/kimodo-timeline/characters/[0-9a-f]{64}/character\.fbx", ref):
+    elif isinstance(ref,str) and re.fullmatch(r"input/kimodo-director/characters/[0-9a-f]{64}/character\.fbx", ref):
         root = Path(folder_paths.get_input_directory()).resolve()
         path = (root / ref[6:]).resolve()
         if not path.is_relative_to(root):

@@ -2,21 +2,21 @@ import {app} from "../../scripts/app.js";
 import {api} from "../../scripts/api.js";
 import {uuid} from "./uuid.mjs";
 
-const typeName = "KimodoTimelineDirector";
+const typeName = "KimodoDirector";
 let partialSubmissions = 0;
 function mount(node) {
     const input = node.widgets.find(w => w.name === "arrangement");
-    if (!input || node.widgets.some(w => w.name === "timeline_desk")) return;
-    const fresh = !node.properties.kimodo_timeline;
+    if (!input || node.widgets.some(w => w.name === "director_desk")) return;
+    const fresh = !node.properties.kimodo_director;
     input.hidden = true;
     input.options = {...input.options, hidden:true};
     input.type = "hidden";
     input.computeSize = () => [0, -4];
     const frame = document.createElement("iframe");
     frame.allowFullscreen=true;
-    frame.title = "Kimodo 时间线导演台";
+    frame.title = "Kimodo 导演台";
     frame.style.cssText = "display:block;width:100%;height:100%;min-height:520px;border:0;background:#202928";
-    const widget = node.addDOMWidget("timeline_desk", "KIMODO_TIMELINE", frame, {
+    const widget = node.addDOMWidget("director_desk", "KIMODO_DIRECTOR", frame, {
         serialize:false, hideOnZoom:false, getMinHeight:()=>520, getValue:()=>undefined, setValue:()=>{},
         onDraw(widget) {
             // LiteGraph gives a widget's stored width precedence over the resized node.
@@ -25,7 +25,7 @@ function mount(node) {
     });
     widget.serialize = false;
     if (fresh && node.size[0] < 640) node.setSize([1320, 860]);
-    const model = () => node.properties.kimodo_timeline ??= {workspace:uuid(), documents:{}, characters:[]};
+    const model = () => node.properties.kimodo_director ??= {workspace:uuid(), documents:{}, characters:[]};
     const mark = () => { node.graph?.change(); app.canvas?.setDirty(true, true); };
     const address = () => {
         function find(graph, prefix) {
@@ -109,7 +109,7 @@ function mount(node) {
         if (String(detail.node) === address() && detail.max > 0)
             nativeProgress(detail.prompt_id, {stage:"sample", done:detail.value, total:detail.max});
     }, {signal:abort.signal});
-    api.addEventListener("kimodo.timeline.progress",event=>{
+    api.addEventListener("kimodo.director.progress",event=>{
         const p=event.detail;
         if(p?.workspace !== model().workspace)return;
         report(p.id,p);
@@ -130,7 +130,7 @@ function mount(node) {
     api.addEventListener("executed", event => {
         const d = event.detail;
         if (String(d.node) !== address()) return;
-        receive(d.output?.kimodo_timeline?.[0]);
+        receive(d.output?.kimodo_director?.[0]);
         promptRuns.delete(d.prompt_id);
         unboundProgress.delete(d.prompt_id);
     }, {signal:abort.signal});
@@ -208,7 +208,7 @@ function mount(node) {
         editRole(role) { review = null; libraryRole = null; model().target = role; authorFrame=1; mark(); },
         reload() { editor=null; frame.contentWindow.location.reload(); },
     };
-    frame.addEventListener("load", () => frame.contentWindow?.startTimelineHost?.(bridge));
+    frame.addEventListener("load", () => frame.contentWindow?.startDirectorHost?.(bridge));
     frame.src = new URL("./timeline/index.html", import.meta.url).href;
     const removed = node.onRemoved;
     node.onRemoved = function(...args) {
@@ -218,7 +218,7 @@ function mount(node) {
     };
 }
 app.registerExtension({
-    name:"Kimodo.TimelineDirector",
+    name:"Kimodo.Director",
     beforeRegisterNodeDef(type, data) {
         if (data.name !== typeName) return;
         const added = type.prototype.onAdded;
@@ -229,12 +229,12 @@ app.registerExtension({
         };
         const clone = type.prototype.clone;
         type.prototype.clone = function(...args) {
-            const copy = clone.apply(this,args), original=copy.properties.kimodo_timeline;
+            const copy = clone.apply(this,args), original=copy.properties.kimodo_director;
             const state = original && JSON.parse(JSON.stringify(original));
             if (state) {
                 state.workspace=uuid();
                 for (const doc of Object.values(state.documents)) { doc.records=[]; doc.jobs=[]; doc.media=[]; }
-                copy.properties.kimodo_timeline=state;
+                copy.properties.kimodo_director=state;
             }
             return copy;
         };

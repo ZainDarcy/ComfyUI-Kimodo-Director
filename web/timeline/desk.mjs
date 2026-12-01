@@ -1,4 +1,4 @@
-window.startKimodoTimeline = async function (deps, pack) {
+window.startKimodoDirector = async function (deps, pack) {
   "use strict";
   const P = window.KimodoPlan,
     Records = window.KimodoRecords,

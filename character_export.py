@@ -48,7 +48,7 @@ def run_baker(work, target, number):
             "-B",
             "-X",
             "utf8",
-            str(Path(__file__).with_name("ue5_fbx.py")),
+            str(Path(__file__).with_name("character_fbx.py")),
             str(work.resolve()),
             str(target),
         ],

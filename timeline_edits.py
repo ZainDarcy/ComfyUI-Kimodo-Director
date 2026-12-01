@@ -29,7 +29,7 @@ def bake(source, dest, rig, frames, changes):
 
 def write(source, dest, data):
     import fbx
-    import ue5_fbx as sdk
+    import character_fbx as sdk
     mgr = fbx.FbxManager.Create()
     mgr.SetIOSettings(fbx.FbxIOSettings.Create(mgr, fbx.IOSROOT))
     scene = sdk.open_scene(mgr, source)

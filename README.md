@@ -1,14 +1,16 @@
-# Kimodo 时间线导演台
+# Kimodo 导演台
 
 在 ComfyUI 画布上用文字、路线和关键姿势编排动作。用 Kimodo 生成多个候选，在同一视窗对比原片和角色回放，再把选中的动作导出为 FBX。
 
 ## 安装
 
-1. 在仓库页面点 **Code → HTTPS**，复制仓库地址。在运行 ComfyUI 的那份安装目录下打开 `custom_nodes`，执行 `git clone <复制的仓库地址> ComfyUI-Kimodo-UE5`。
+从旧版升级时，先把旧节点目录移出 `custom_nodes`，再安装新版。旧工作流需要在画布上重新添加「Kimodo 导演台」并重新编排。已导出的 FBX 可以继续使用。
+
+1. 在当前 ComfyUI 安装目录的 `custom_nodes` 文件夹内打开终端，执行 `git clone https://github.com/ZainDarcy/ComfyUI-Kimodo-Director.git`。
 2. 用**运行 ComfyUI 的 Python** 安装节点目录中的 `requirements.txt`。已激活 ComfyUI 虚拟环境时，在节点目录执行 `python -m pip install -r requirements.txt`。使用 Windows 官方便携版时，从含有 `python_embeded` 的外层目录执行下方命令。使用绘世整合包时，选用该整合包的 `python/python.exe`。
 
    ```powershell
-   .\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\ComfyUI-Kimodo-UE5\requirements.txt
+   .\python_embeded\python.exe -m pip install -r .\ComfyUI\custom_nodes\ComfyUI-Kimodo-Director\requirements.txt
    ```
 
 3. 分别下载下表中的两个完整模型目录，保留文件名和子目录结构。路径从 ComfyUI 的 `models` 文件夹算起。
@@ -22,7 +24,7 @@
 
 ## 第一次生成
 
-1. 在画布搜索 **Kimodo 时间线导演台** 添加节点，也可以打开[空白工作流](example_workflows/时间线导演台.json)。
+1. 在画布搜索 **Kimodo 导演台** 添加节点，也可以打开[空白工作流](example_workflows/Kimodo%20导演台.json)。
 2. 在视窗的角色菜单点 **选择角色… → 导入角色 FBX…**，选自己的带骨骼人形角色。可使用带蒙皮的 UE5 Manny 或 Mixamo 人形角色 FBX。自定义角色的骨骼名需要能识别出骨盆、头、双臂、手、双腿、脚和前脚掌。
 3. 在时间线点 **写动作描述**，例如 `A person takes two small steps forward and stops.`。点 **生成动作**。生成后，在 **动作库** 里播放候选，切换 **Kimodo 原片** 和 **角色回放** 查看效果。
 
@@ -38,7 +40,7 @@
 
 同批候选在一个视窗里同步播放。点人物或脚下的名字选中动作，在右上角「显示」勾选要看的候选，或点「只看选中」。开关候选会保留镜头和其他人物的位置。「重新取景」在显示菜单内，右上角可进入或退出全屏。点「Kimodo 原片」查看原始骨架，点「角色回放」查看目标角色。在视窗的角色菜单可切换到另一个已导入的角色，沿用同一份原片和当前帧。
 
-选「随动作移动」或「原地播放」，右上角导出按钮会显示动作、角色和 RM/IP。导出成品位于输出目录的「时间线导演台」。选定帧段，点「修改动作」可调关节并保存新版本。选「恢复此次编排」载入该次生成的条件。编排和动作库记录随工作流保存，原片与各角色的回放文件在用户目录的 `Kimodo-Timeline`。
+选「随动作移动」或「原地播放」，右上角导出按钮会显示动作、角色和 RM/IP。导出成品位于输出目录的「Kimodo 导演台」。选定帧段，点「修改动作」可调关节并保存新版本。选「恢复此次编排」载入该次生成的条件。编排和动作库记录随工作流保存，原片与各角色的回放文件在用户目录的 `Kimodo-Director/workspaces`。
 
 ## 许可与第三方组件
 

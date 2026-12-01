@@ -15,7 +15,7 @@ from .director_sampler import sample_motion
 from .reference import extract_bind
 from .rig_paths import role_file
 from .timeline_conditions import TimelineConditions
-from .ue5_export import bake_candidates
+from .character_export import bake_candidates
 
 
 def identifier(value):
@@ -24,12 +24,12 @@ def identifier(value):
     return value
 
 
-def timeline_root():
-    return Path(folder_paths.get_user_directory()) / "Kimodo-Timeline"
+def workspace_root():
+    return Path(folder_paths.get_user_directory()) / "Kimodo-Director" / "workspaces"
 
 
 def run_folder(scope, job):
-    return timeline_root() / identifier(scope) / identifier(job)
+    return workspace_root() / identifier(scope) / identifier(job)
 
 
 @lru_cache(maxsize=8)
@@ -104,7 +104,7 @@ def validate(request):
     return texts, lengths
 
 
-class TimelineDirector:
+class KimodoDirector:
     CATEGORY = "Kimodo"
     FUNCTION = "generate"
     RETURN_TYPES = ()
@@ -136,13 +136,13 @@ class TimelineDirector:
             from server import PromptServer
             server = PromptServer.instance
             if server.client_id:
-                server.send_sync("kimodo.timeline.progress", dict(workspace=req["workspace"], id=req["id"],
+                server.send_sync("kimodo.director.progress", dict(workspace=req["workspace"], id=req["id"],
                                  stage=stage, done=done, total=total), server.client_id)
 
         if not root.is_dir():
             progress("prepare")
             if self.model_name != req["model"]:
-                self.model = load_model(req["model"], text_cache=timeline_root() / "缓存")
+                self.model = load_model(req["model"], text_cache=workspace_root() / "缓存")
                 self.model_name = req["model"]
             if self.model.fps != req["fps"]:
                 raise ValueError("所选模型的帧率与时间线不同。")
@@ -171,4 +171,4 @@ class TimelineDirector:
         receipt = json.loads((root/"timeline.json").read_text("utf8"))
         if receipt["digest"] != digest:
             raise ValueError("生成时的编排已改变，请重新提交。")
-        return {"ui": {"kimodo_timeline": [receipt]}, "result": ()}
+        return {"ui": {"kimodo_director": [receipt]}, "result": ()}
