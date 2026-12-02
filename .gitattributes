@@ -1,6 +1,8 @@
-* text=auto
+# Keep validated release payloads byte-identical on checkout.
+* -text
 # Keep Windows batch line endings in source ZIP downloads.
 *.cmd -text whitespace=cr-at-eol
+*.pyd binary
 *.p binary
 *.npy binary
 *.fbx binary

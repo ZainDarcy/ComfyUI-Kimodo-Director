@@ -8,9 +8,9 @@
 
 ## 安装
 
-适用于已经能运行 ComfyUI 的 Windows 电脑。已验证环境为 Windows x64、NVIDIA 显卡和 ComfyUI 自带的 Python 3.12。
+本节点发行包适用于 Windows x64、NVIDIA 显卡以及使用 **64 位 CPython 3.12** 的 ComfyUI。各 Python 版本需要匹配的编译核心。
 
-1. **下载并解压。** [下载导演台 ZIP](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/archive/refs/heads/main.zip)，也可以点本页绿色 **Code → Download ZIP**。解压后，把里面的整个 `ComfyUI-Kimodo-Director-main` 文件夹放进你平时启动的那套 ComfyUI 的 `custom_nodes`。官方便携版通常是 `ComfyUI_windows_portable\ComfyUI\custom_nodes\`，绘世整合包里打开含有 `main.py` 的 `ComfyUI` 文件夹即可找到。
+1. **解压节点包。** 找到你平时启动的那套 ComfyUI，打开含有 `main.py` 的文件夹。把 ZIP 里含有 `__init__.py` 的整个导演台文件夹放进它的 `custom_nodes`。从 GitHub 使用 **Code → Download ZIP** 下载时，文件夹名称会带有 `-main`。
 2. **双击 `一键补全依赖.cmd`。** 它就在刚放好的导演台文件夹里，旁边能看到 `__init__.py` 和 `install`。窗口会显示选用的 Python、模型目录和需要补全的文件。首次从零下载模型约 **5.8 GB**；已有同版模型会校验复用，缺的配置和整套 `stats` 会自动补齐。如果旧模型单独存在别的盘，可以把装有模型的文件夹拖到这个脚本上。下载中断后可再次双击。
 3. **看到「依赖已就绪」后，打开导演台。** 用原来的启动器启动或重启 ComfyUI，刷新浏览器。双击画布空白处，搜索 **Kimodo 导演台**。在 **生成设置 → 动作模型** 里应能看到 `Kimodo-SOMA-RP-v1`。
 

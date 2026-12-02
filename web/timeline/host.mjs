@@ -20,11 +20,12 @@ window.startDirectorHost = async function(bridge) {
             const detail = await response.text();
             let reason;
             try { reason=JSON.parse(detail).error; } catch {}
-            throw Error(reason || detail || "ComfyUI 暂时无法读取这项内容。");
+            throw Error(reason || detail || "导演台暂时无法读取这项内容。");
         }
         return response.json();
     }
     try {
+        message(bridge.labels.saved);
         const config = await json("/kimodo-director/config");
         const roles = [...config.roles,...state.characters];
         state.target ??= roles[0]?.value;
@@ -48,7 +49,7 @@ window.startDirectorHost = async function(bridge) {
         const modelSelect = $("model");
         function modelProblem() {
             if (config.models.includes(state.model)) return "";
-            if (!config.models.length) return "当前没有可用的动作模型。安装 Kimodo 模型后刷新画布即可生成。";
+            if (!config.models.length) return bridge.labels.missingModel;
             return "原先选择的模型已不可用。请重新选择本次生成使用的模型。";
         }
         function showModels() {
@@ -306,25 +307,17 @@ window.startDirectorHost = async function(bridge) {
                     url:bridge.url("/view?"+new URLSearchParams({type:"output",...result}))};
             },
         };
-        await window.startKimodoDirector({...three,Stage,parseRig,sampleColor,createGizmo,projectHandleAxes,bindFlyout,workflow,generation},{rig,mesh,takes});
+        await window.startKimodoDirector({...three,Stage,parseRig,sampleColor,createGizmo,projectHandleAxes,bindFlyout,workflow,generation,labels:bridge.labels},{rig,mesh,takes});
         async function resume() {
             const jobs = Object.values(state.documents).flatMap(d=>d.jobs || []).filter(j=>j.submitted && !j.error);
             if (!jobs.length) return;
-            const queue = await json("/queue");
-            const active = new Set();
-            for (const entry of [...queue.queue_running,...queue.queue_pending]) {
-                for (const n of Object.values(entry[2])) {
-                    if (n.class_type === "KimodoDirector" && n.inputs.arrangement) {
-                        try { active.add(JSON.parse(n.inputs.arrangement).id); } catch {}
-                    }
-                }
-            }
+            const active = await bridge.activeJobIds(json);
             let later = false;
             for (const job of jobs) {
                 const result = await bridge.fetch("/kimodo-director/run/"+state.workspace+"/"+job.id);
                 if (result.ok) events.received(await result.json(), job.plan);
                 else if (active.has(job.id)) later = true;
-                else if (result.status === 404) events.failed(job.id, "ComfyUI 队列中已找不到这次生成，可以重新生成。");
+                else if (result.status === 404) events.failed(job.id, "当前队列中已找不到这次生成，可以重新生成。");
             }
             if (later) setTimeout(()=>resume().catch(e=>message(e.message)), 2500);
         }

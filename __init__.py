@@ -1,3 +1,8 @@
+from importlib.machinery import PathFinder
+
+if PathFinder.find_spec("director_node", __path__) is None:
+    raise ImportError("未找到与当前 Python 匹配的导演台核心。此节点发行包适用于 Windows x64 CPython 3.12，请确认节点包解压完整。")
+
 from .director_node import KimodoDirector
 from .timeline_routes import routes
 from server import PromptServer

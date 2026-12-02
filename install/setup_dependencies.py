@@ -9,6 +9,7 @@ import sys
 import tempfile
 import uuid
 from importlib import metadata
+from importlib.machinery import PathFinder
 from pathlib import Path
 
 
@@ -249,8 +250,10 @@ def verify_encoder(weights):
 
 def run(args):
     core = NODE.parent.parent
-    if not (core / "folder_paths.py").is_file() or not (NODE / "director_runtime.py").is_file():
+    if not (core / "folder_paths.py").is_file() or not (NODE / "__init__.py").is_file():
         raise RuntimeError("请把工具放进 ComfyUI/custom_nodes 下已安装的导演台目录。")
+    if PathFinder.find_spec("director_runtime", [str(NODE)]) is None:
+        raise RuntimeError("当前 Python 找不到匹配的导演台核心。请确认节点包解压完整，并选用 Windows x64 CPython 3.12 的 ComfyUI 环境。")
     sys.path[:0] = [str(NODE), str(core)]
     print("使用 ComfyUI 的 Python：" + sys.executable)
     os.environ.setdefault("USE_TF", "0")

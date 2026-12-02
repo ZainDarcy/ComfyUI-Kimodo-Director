@@ -182,6 +182,22 @@ function mount(node) {
         return completed;
     }
     const bridge = {
+        labels: {
+            saved: "编排随 ComfyUI 工作流保存", saveError: "工作流暂时无法保存。",
+            draft: "工作流草稿", exportDirectory: "output/",
+            missingModel: "当前没有可用的动作模型。安装 Kimodo 模型后刷新画布即可生成。",
+        },
+        async activeJobIds(readJson) {
+            const queue = await readJson("/queue");
+            const ids = new Set();
+            for (const entry of [...queue.queue_running, ...queue.queue_pending]) {
+                for (const item of Object.values(entry[2])) {
+                    if (item.class_type !== typeName || !item.inputs?.arrangement) continue;
+                    try { ids.add(JSON.parse(item.inputs.arrangement).id); } catch {}
+                }
+            }
+            return ids;
+        },
         progress: id=>activeProgress.get(id), editDrafts:new Map(), state:model, changed:mark, fetch:(url, opts)=>api.fetchApi(url, opts), url:path=>api.apiURL(path), submit,
         attach(value) {
             editor=value;

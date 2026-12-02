@@ -201,7 +201,7 @@ window.startKimodoDirector = async function (deps, pack) {
   }
   function refreshMessage() {
     if (messageScope === statusScope() && (mode !== "plan" || messageFrame === planFrame)) return;
-    say(mode === "plan" ? (stored ? "编排随 ComfyUI 工作流保存" : "工作流暂时无法保存。")
+    say(mode === "plan" ? (stored ? deps.labels.saved : deps.labels.saveError)
       : take ? (nativeMotion ? "正在查看 Kimodo 原片 · " : "当前动作 · ") + take.name : "");
   }
 
@@ -249,7 +249,7 @@ window.startKimodoDirector = async function (deps, pack) {
       return true;
     } catch {
       stored = false;
-      say("工作流暂时无法保存。");
+      say(deps.labels.saveError);
       return false;
     }
   }
@@ -2794,7 +2794,7 @@ window.startKimodoDirector = async function (deps, pack) {
     $("transition").value = Math.min(s.transition ?? 5, P.maxTransition(plan));
   }
   function modeLabel() {
-    if (mode === "plan") return stored ? "编排 · 工作流草稿" : "编排 · 尚未保存";
+    if (mode === "plan") return stored ? "编排 · " + deps.labels.draft : "编排 · 尚未保存";
     return finish.draft() ? "修改动作" : "动作库";
   }
   function render() {
@@ -3021,8 +3021,8 @@ window.startKimodoDirector = async function (deps, pack) {
   function paintProgress(p) {
     const title = $("generationStage"), meter = $("generationMeter");
     if (!title || !meter) return;
-    const stages = {queued:"已排队，等待执行", executing:"正在执行导演台", prepare:"正在准备模型",
-      text:"正在读取动作描述", sample:"正在生成动作", bake:"正在制作角色预览"};
+    const stages = {queued:"已排队，等待执行", executing:"正在执行导演台", prepare:"正在加载动作模型",
+      text:"正在编码动作描述", sample:"正在生成动作", bake:"正在制作角色预览"};
     const name = p?.stage === "sample" && p.done === p.total ? "采样完成，正在整理结果" : stages[p?.stage] || "正在提交编排";
     if (title.textContent !== name) title.textContent = name;
     const step = p?.stage === "sample" ? 1 : p?.stage === "bake" ? 2 : 0;
@@ -3031,7 +3031,7 @@ window.startKimodoDirector = async function (deps, pack) {
       phase.dataset.state = i === step ? "current" : i < step ? "done" : "pending";
     }
     const count = $("generationCount");
-    count.textContent = p?.total ? p.done + " / " + p.total + (p.stage === "sample" ? " 步" : " 条") : "";
+    count.textContent = p?.total ? p.done + " / " + p.total + (p.stage === "sample" ? " 步" : " 条") : (Number.isFinite(p?.elapsed) ? "已用 "+p.elapsed+" 秒" : "");
     if (p?.total) {meter.max=p.total; meter.value=p.done;}
     else meter.removeAttribute("value");
   }
@@ -3168,7 +3168,7 @@ window.startKimodoDirector = async function (deps, pack) {
     try {
       const file = await deps.generation.export(take, variant);
       if (source !== statusScope()) return;
-      say("已导出至 output/" + file.path + "　");
+      say("已导出至 " + deps.labels.exportDirectory + file.path + "　");
       const link = node("a", "", "下载 FBX");
       link.href = file.url; link.download = file.name;
       $("status").append(link);
@@ -3518,7 +3518,7 @@ window.startKimodoDirector = async function (deps, pack) {
         openSample(item,true,view.frame,view.variant);
       } else if (latestRun()) openLatestRequest();
       else switchMode("take");
-    } else say("编排随 ComfyUI 工作流保存");
+    } else say(deps.labels.saved);
     let width = 0;
     new ResizeObserver((entries) => {
       scene.invalidate();

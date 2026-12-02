@@ -5,7 +5,7 @@ set "PYTHONUTF8=1"
 set "NODE_DIR=%~dp0"
 set "CORE=%NODE_DIR%..\.."
 if not exist "%CORE%\folder_paths.py" goto :wrong_folder
-if not exist "%NODE_DIR%director_runtime.py" goto :wrong_folder
+if not exist "%NODE_DIR%__init__.py" goto :wrong_folder
 if not exist "%NODE_DIR%install\setup_dependencies.py" goto :incomplete
 if not exist "%NODE_DIR%install\setup_models.json" goto :incomplete
 if defined KIMODO_PYTHON goto :run
