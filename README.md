@@ -2,10 +2,10 @@
 
 把动作描述写在时间线上，在角色脚下画路线，在关键帧摆姿势。Kimodo 生成候选动作，你可以同屏比较，挑一个导出为 FBX。导演台有 Windows 独立版和 ComfyUI 节点版。
 
-| 想怎么用 | 下载 | 首次配置 |
+| 想怎么用 | 安装方式 | 首次配置 |
 | --- | --- | --- |
 | 直接打开 Windows 应用 | [下载独立版 EXE](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases/latest/download/KimodoDirector.exe) | 双击 EXE，选目录，点 **一键安装并打开**。应用准备自己的 Python、PyTorch 和模型，从零下载约 **7.83 GB**。 |
-| 在已有的 ComfyUI 工作流里用 | [下载节点 ZIP](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases/latest/download/ComfyUI-Kimodo-Director-win-x64-cp312.zip) | 解压到 `custom_nodes`，双击包内的 **一键补全依赖.cmd**。工具沿用 ComfyUI 的 Python 和 PyTorch，补齐缺少的依赖和模型。默认模型从零下载约 **5.8 GB**，缺少的 Python 包另计。 |
+| 在已有的 ComfyUI 工作流里用 | [用 Git 安装](#comfyui-节点版) 或 [下载节点 ZIP](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases/latest/download/ComfyUI-Kimodo-Director-win-x64-cp312.zip) | 将节点放入 `custom_nodes`，双击节点目录内的 **一键补全依赖.cmd**。工具沿用 ComfyUI 的 Python 和 PyTorch，补齐缺少的依赖和模型。默认模型从零下载约 **5.8 GB**，缺少的 Python 包另计。 |
 
 [全部版本和发布说明](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases) · [生成第一条动作](#生成第一条动作) · [比较候选并导出](#比较候选并导出) · [节点版空白工作流](example_workflows/Kimodo%20导演台.json)
 
@@ -23,11 +23,20 @@
 
 本节点发行包适用于 Windows x64、NVIDIA 显卡以及使用 **64 位 CPython 3.12** 的 ComfyUI。各 Python 版本需要匹配的编译核心。
 
-1. **解压节点包。** 找到你平时启动的那套 ComfyUI，打开含有 `main.py` 的文件夹。把节点 ZIP 里含有 `__init__.py` 的整个 `ComfyUI-Kimodo-Director` 文件夹放进它的 `custom_nodes`。
+1. **安装节点，Git 和 ZIP 任选一种。** 找到平时启动的那套 ComfyUI，在含有 `main.py` 的目录里打开 `custom_nodes`。
+
+   **使用 Git** 时，在这个 `custom_nodes` 目录打开终端，运行下面的命令。Git 会创建 `ComfyUI-Kimodo-Director` 文件夹。
+
+   ```powershell
+   git clone https://github.com/ZainDarcy/ComfyUI-Kimodo-Director.git
+   ```
+
+   **使用 ZIP** 时，把压缩包里含有 `__init__.py` 的整个 `ComfyUI-Kimodo-Director` 文件夹解压到同一个 `custom_nodes`。
+
 2. **双击 `一键补全依赖.cmd`。** 它就在刚放好的导演台文件夹里，旁边能看到 `__init__.py` 和 `install`。窗口会显示选用的 Python、模型目录和需要补全的文件。首次从零下载模型约 **5.8 GB**；已有同版模型会校验复用，缺的配置和整套 `stats` 会自动补齐。如果旧模型单独存在别的盘，可以把装有模型的文件夹拖到这个脚本上。下载中断后可再次双击。
 3. **看到「依赖已就绪」后，打开导演台。** 用原来的启动器启动或重启 ComfyUI，刷新浏览器。双击画布空白处，搜索 **Kimodo 导演台**。在 **生成设置 → 动作模型** 里应能看到 `Kimodo-SOMA-RP-v1`。
 
-解压后的目录应当是这样：
+两种方式安装后的目录结构相同。
 
 ```text
 ComfyUI/
@@ -38,7 +47,7 @@ ComfyUI/
         └── install/
 ```
 
-已用 Git 安装的用户可在原节点目录执行 `git pull` 后双击同一个脚本。若改用 ZIP 更新，请先把旧节点目录移出 `custom_nodes`，以免加载两份导演台。模型目录可以继续使用。[手动安装与共享模型路径](#手动安装与共享模型路径)
+**以后更新**时，Git 用户在已有的 `custom_nodes/ComfyUI-Kimodo-Director` 目录打开终端，运行 `git pull --ff-only`。ZIP 用户先将旧节点目录移到 `custom_nodes` 外，再解压新包。更新后运行一次 `一键补全依赖.cmd`，重新启动 ComfyUI 并刷新页面。已校验的模型可以继续使用。[手动安装与共享模型路径](#手动安装与共享模型路径)
 
 ## 生成第一条动作
 
