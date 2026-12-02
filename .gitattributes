@@ -3,5 +3,6 @@
 *.cmd -text whitespace=cr-at-eol
 *.p binary
 *.npy binary
+*.fbx binary
 # The upstream renderer embeds shader source strings with their original whitespace.
 web/vendor/three-fbx.mjs -whitespace

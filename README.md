@@ -31,7 +31,7 @@ ComfyUI/
 
 试着让角色**往前走两步，同时用右手挥手**。第一次只写一句话就能生成，路线和姿势可以等看过结果再加。
 
-1. 双击 ComfyUI 画布的空白处，搜索 **Kimodo 导演台**。首次打开时，从视窗的角色菜单点 **导入角色 FBX…**，选择一个带骨骼和蒙皮的人形角色。图里的角色仅作演示，安装包中不含角色模型。
+1. 双击 ComfyUI 画布的空白处，搜索 **Kimodo 导演台**。新建编排默认使用随包的 **UE5 Manny**，可以直接写动作。想换成 **UE4 Mannequin**，在视窗右上角的角色菜单中选择它。要用自己的角色，点 **导入角色 FBX…**，选择一个带骨骼和蒙皮的人形角色。
 2. 保留时间线默认的 **2 秒（60 帧）**，点 **＋ 写动作描述**，输入下面这句。也可以用 **动作预设** 组合描述，再自己改词。
 
    > A person takes two steps forward and waves with their right hand.
@@ -106,5 +106,7 @@ ComfyUI/
 ## 许可与来源
 
 导演台自有代码采用 [Apache License 2.0](LICENSE)。随包的 NVIDIA Kimodo 推理代码和骨架数据见[上游说明](nv_runtime/UPSTREAM.md)。模型权重及文本编码器另行下载，使用条款见各自下载页。
+
+随包的 **UE5 Manny**（`SKM_Manny`）和 **UE4 Mannequin**（`SK_Mannequin`）来自 Epic Games 的 Unreal Engine 模板，已导出为带蒙皮的 FBX。两份角色资源归 Epic Games 所有，按其引擎许可第 5(b) 节关于 Examples 的条款分发。[Unreal Engine 许可协议](https://www.unrealengine.com/eula/unreal)
 
 角色视窗使用 Three.js、fflate 和 Earcut，FBX 依赖由 `requirements.txt` 指定的软件源提供。[Three.js 许可](web/vendor/THREE-LICENSE.txt) · [fflate 许可](web/vendor/FFLATE-LICENSE.txt) · [Earcut 许可](web/vendor/EARCUT-LICENSE.txt) · [FBX 依赖来源](https://gitlab.inria.fr/api/v4/projects/18692/packages/pypi/simple/fbxsdkpy/)

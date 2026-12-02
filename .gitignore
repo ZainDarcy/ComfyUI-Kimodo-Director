@@ -3,5 +3,7 @@ __pycache__/
 *.log
 .pytest_cache/
 
-# Character meshes are provided by the local installation.
+# Only the two bundled Epic template characters belong in the release.
 /presets/*.fbx
+!/presets/UE5_Manny.fbx
+!/presets/UE4_Mannequin.fbx
