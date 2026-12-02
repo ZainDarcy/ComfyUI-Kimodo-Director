@@ -1,16 +1,29 @@
 # Kimodo 导演台
 
-在 ComfyUI 里给角色排一段动作。把动作描述写在时间线上，在角色脚下拖出路线，在关键帧摆姿势。Kimodo 生成多个演法，你可以让它们同屏播放，挑一个导出为 FBX。
+把动作描述写在时间线上，在角色脚下画路线，在关键帧摆姿势。Kimodo 生成候选动作，你可以同屏比较，挑一个导出为 FBX。导演台有 Windows 独立版和 ComfyUI 节点版。
 
-[安装](#安装) · [生成第一条动作](#生成第一条动作) · [精调路线与姿势](#精调路线与姿势) · [比较候选并导出](#比较候选并导出) · [空白工作流](example_workflows/Kimodo%20导演台.json)
+| 想怎么用 | 下载 | 首次配置 |
+| --- | --- | --- |
+| 直接打开 Windows 应用 | [下载独立版 EXE](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases/latest/download/KimodoDirector.exe) | 双击 EXE，选目录，点 **一键安装并打开**。应用准备自己的 Python、PyTorch 和模型，从零下载约 **7.83 GB**。 |
+| 在已有的 ComfyUI 工作流里用 | [下载节点 ZIP](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases/latest/download/ComfyUI-Kimodo-Director-win-x64-cp312.zip) | 解压到 `custom_nodes`，双击包内的 **一键补全依赖.cmd**。工具沿用 ComfyUI 的 Python 和 PyTorch，补齐缺少的依赖和模型。默认模型从零下载约 **5.8 GB**，缺少的 Python 包另计。 |
+
+[全部版本和发布说明](https://github.com/ZainDarcy/ComfyUI-Kimodo-Director/releases) · [生成第一条动作](#生成第一条动作) · [比较候选并导出](#比较候选并导出) · [节点版空白工作流](example_workflows/Kimodo%20导演台.json)
 
 ![Kimodo 导演台的编排页。上方视窗显示角色和路线，下方时间线显示动作描述和路点](docs/images/director-overview.webp)
 
-## 安装
+## Windows 独立版
+
+双击 `KimodoDirector.exe`。首次打开会显示**环境管理**，可以直接粘贴统一根目录，也可以分别设置运行环境、模型、下载缓存、作品库和导出目录。安装完成后自动进入导演台，以后双击同一个 EXE 即可打开。动作生成需要支持 CUDA 13 的 NVIDIA 显卡和驱动。
+
+两版默认下载同一版本的 **Kimodo SOMA-RP v1** 和 **LLM2Vec NF4**。如果已经在 ComfyUI 装好这两个模型，可在独立版把**模型**目录指向同时包含 `Kimodo/` 和 `text_encoders/` 的模型根目录，再点一键安装。已有文件校验通过即可复用，独立版的运行环境和缓存可另选位置。已将两个模型分盘存放的节点版用户可查看下方的共享路径设置。
+
+独立版首次配置建议预留 **13 GB**（同一 NTFS 卷）。默认模型通过 HF Mirror 下载。独立版的 Python、PyTorch 和其余在线运行组件分别使用 npmmirror、南京大学和清华大学镜像。更新时，关闭独立版窗口，下载新版 EXE 并打开，沿用原来的配置和作品库。
+
+## ComfyUI 节点版
 
 本节点发行包适用于 Windows x64、NVIDIA 显卡以及使用 **64 位 CPython 3.12** 的 ComfyUI。各 Python 版本需要匹配的编译核心。
 
-1. **解压节点包。** 找到你平时启动的那套 ComfyUI，打开含有 `main.py` 的文件夹。把 ZIP 里含有 `__init__.py` 的整个导演台文件夹放进它的 `custom_nodes`。从 GitHub 使用 **Code → Download ZIP** 下载时，文件夹名称会带有 `-main`。
+1. **解压节点包。** 找到你平时启动的那套 ComfyUI，打开含有 `main.py` 的文件夹。把节点 ZIP 里含有 `__init__.py` 的整个 `ComfyUI-Kimodo-Director` 文件夹放进它的 `custom_nodes`。
 2. **双击 `一键补全依赖.cmd`。** 它就在刚放好的导演台文件夹里，旁边能看到 `__init__.py` 和 `install`。窗口会显示选用的 Python、模型目录和需要补全的文件。首次从零下载模型约 **5.8 GB**；已有同版模型会校验复用，缺的配置和整套 `stats` 会自动补齐。如果旧模型单独存在别的盘，可以把装有模型的文件夹拖到这个脚本上。下载中断后可再次双击。
 3. **看到「依赖已就绪」后，打开导演台。** 用原来的启动器启动或重启 ComfyUI，刷新浏览器。双击画布空白处，搜索 **Kimodo 导演台**。在 **生成设置 → 动作模型** 里应能看到 `Kimodo-SOMA-RP-v1`。
 
@@ -19,7 +32,7 @@
 ```text
 ComfyUI/
 └── custom_nodes/
-    └── ComfyUI-Kimodo-Director-main/
+    └── ComfyUI-Kimodo-Director/
         ├── 一键补全依赖.cmd
         ├── __init__.py
         └── install/
@@ -31,12 +44,12 @@ ComfyUI/
 
 试着让角色**往前走两步，同时用右手挥手**。第一次只写一句话就能生成，路线和姿势可以等看过结果再加。
 
-1. 双击 ComfyUI 画布的空白处，搜索 **Kimodo 导演台**。新建编排默认使用随包的 **UE5 Manny**，可以直接写动作。想换成 **UE4 Mannequin**，在视窗右上角的角色菜单中选择它。要用自己的角色，点 **导入角色 FBX…**，选择一个带骨骼和蒙皮的人形角色。
+1. 独立版直接打开导演台。节点版双击 ComfyUI 画布的空白处，搜索 **Kimodo 导演台**。新建编排默认使用 **UE5 Manny**，也可以在角色菜单选择 **UE4 Mannequin**，或点 **导入角色 FBX…** 选用自己的带骨骼和蒙皮的人形角色。
 2. 保留时间线默认的 **2 秒（60 帧）**，点 **＋ 写动作描述**，输入下面这句。也可以用 **动作预设** 组合描述，再自己改词。
 
    > A person takes two steps forward and waves with their right hand.
 
-3. 打开 **生成设置**，将 **候选数量** 设为 **2**，点 **生成动作**。也可以用 ComfyUI 画布上的 **运行** 提交当前编排。中央会显示排队、采样和制作预览的进度，完成后进入 **动作库**。
+3. 打开 **生成设置**，将 **候选数量** 设为 **2**，点 **生成动作**。中央会显示排队、采样和制作预览的进度，完成后进入 **动作库**。节点版也可以用 ComfyUI 的 **运行** 提交当前编排。独立版可以在生成中关窗，保持电脑开机，重新打开同一作品库可查看原任务。
 
 需要更长的动作，可以直接改时间线的 **总时长**。需要先挥手再放下手，可以把播放头停在分界帧，点 **动作描述** 轨旁的 **＋**，为后半段写第二句。
 
@@ -63,7 +76,7 @@ ComfyUI/
 | 角色按动画里的路线往前走 | **随动作移动（RM）**，保留水平行进 |
 | 游戏自己控制角色移动，动画在原地播放 | **原地播放（IP）**，去掉水平行进 |
 
-确定动作和版本后，点右上角的 **导出**。按钮上会显示当前选择的版本，成品在 ComfyUI 输出目录的 `Kimodo 导演台/` 里。
+确定动作和版本后，点右上角的 **导出**。独立版可从顶栏 **打开导出目录** 找到成品。节点版保存在 ComfyUI 输出目录的 `Kimodo 导演台/` 下。
 
 <details>
 <summary><strong>换角色、修改动作或找回编排</strong></summary>
@@ -71,18 +84,18 @@ ComfyUI/
 - **换角色**　在动作库视窗的角色菜单选择另一个角色，或导入新的 FBX，即可用同一份原片回放。
 - **改一小段**　选定帧段，点 **修改动作**，调整关节后 **保存新版本**。也可以从回放中取某一帧的姿势，确认目标帧后放回编排。
 - **继续上次的编排**　在动作库选中记录，点 **恢复此次编排**。想沿用同一个随机种子做对照，可以在 **生成设置** 中填写 **种子** 并勾选 **固定**。
-- **管理项目**　在 **保存编排** 旁选择这次作品归入的项目。动作库里可以按项目、角色和收藏筛选。编排和动作库记录随 ComfyUI 工作流保存，原片和角色回放文件位于 ComfyUI 用户目录的 `Kimodo-Director/workspaces/`。
+- **管理项目**　在 **保存编排** 旁选择这次作品归入的项目。动作库里可以按项目、角色和收藏筛选。独立版自动保存到环境管理里选定的作品库。节点版的编排和动作库记录随 ComfyUI 工作流保存，原片和角色回放文件位于 ComfyUI 用户目录的 `Kimodo-Director/workspaces/`。
 
 </details>
 
 ## 手动安装与共享模型路径
 
-常规 Windows 安装使用上方的双击入口。需要按启动器配置指定目录，或自己安装依赖时，可展开下面的说明。
+节点版默认从 HF Mirror 补全模型。缺少的 Python 包由当前 ComfyUI 环境的 pip 安装，FBX 绑定使用依赖清单指定的额外软件源。需要自定义节点版的模型目录时，请展开下面的说明。
 
 <details>
 <summary><strong>自定义路径与手动安装</strong></summary>
 
-- 如果脚本弹出 Python 选择窗口，选择平时启动这套 ComfyUI 的 `python.exe`。绘世通常位于 `python\python.exe`，官方便携版通常位于 `python_embeded\python.exe`。
+- 如果脚本弹出 Python 选择窗口，选择平时启动这套 ComfyUI 的 `python.exe`。常见位置有 `python_embeded\python.exe`、`python\python.exe` 和 `.venv\Scripts\python.exe`。
 - 如果启动器另行指定模型根目录，在节点文件夹的 PowerShell 运行 `.\一键补全依赖.cmd --models-dir "模型目录"`。工具会自动读取 ComfyUI 根目录的 `extra_model_paths.yaml`。其他共享模型配置可用 `--extra-model-paths-config "配置文件"` 指定。只检查安装状态可使用 `.\一键补全依赖.cmd --check`。
 - 手动安装 Python 依赖时，先激活这套 ComfyUI 的 Python 环境，在节点文件夹运行 `python -m pip install -r requirements.txt`。
 - 手动下载时保留下表中的原始文件名和子目录。路径以当前 ComfyUI 的 `models` 文件夹为起点。双击安装默认使用国内模型镜像。

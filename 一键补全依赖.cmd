@@ -2,6 +2,8 @@
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
 set "PYTHONUTF8=1"
+echo Kimodo 导演台 · ComfyUI 节点版环境检查
+echo 此工具使用当前 ComfyUI 的 Python，并校验动作模型和文本编码器。
 set "NODE_DIR=%~dp0"
 set "CORE=%NODE_DIR%..\.."
 if not exist "%CORE%\folder_paths.py" goto :wrong_folder
